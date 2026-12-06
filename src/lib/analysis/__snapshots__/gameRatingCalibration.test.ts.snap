@@ -1,0 +1,78 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Game Rating calibration against chess.com > comparison table 1`] = `
+[
+  {
+    "accuracy": {
+      "chessCom": 71.3,
+      "ours": 56.2,
+    },
+    "countsDiff": {
+      "Blunder": [
+        4,
+        3,
+      ],
+      "Book": [
+        1,
+        2,
+      ],
+      "Excellent": [
+        10,
+        8,
+      ],
+      "Inaccuracy": [
+        0,
+        1,
+      ],
+      "Miss": [
+        0,
+        1,
+      ],
+    },
+    "game": "188905362084 white",
+    "gameRating": {
+      "chessCom": 800,
+      "ours": 450,
+      "tableOnly": 1000,
+    },
+  },
+  {
+    "accuracy": {
+      "chessCom": 76.5,
+      "ours": 60.9,
+    },
+    "countsDiff": {
+      "Best": [
+        16,
+        12,
+      ],
+      "Excellent": [
+        4,
+        8,
+      ],
+      "Good": [
+        1,
+        3,
+      ],
+      "Great": [
+        4,
+        2,
+      ],
+      "Inaccuracy": [
+        1,
+        0,
+      ],
+      "Mistake": [
+        1,
+        2,
+      ],
+    },
+    "game": "188905362084 black",
+    "gameRating": {
+      "chessCom": 900,
+      "ours": 650,
+      "tableOnly": 1250,
+    },
+  },
+]
+`;
