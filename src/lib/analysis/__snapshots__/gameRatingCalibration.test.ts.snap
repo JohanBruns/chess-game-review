@@ -70,8 +70,8 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
     "game": "188905362084 black",
     "gameRating": {
       "chessCom": 900,
-      "modelOnly": 950,
-      "ours": 850,
+      "modelOnly": 1000,
+      "ours": 900,
     },
   },
   {
@@ -101,7 +101,7 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
     "gameRating": {
       "chessCom": 2200,
       "modelOnly": 2200,
-      "ours": 2200,
+      "ours": 2150,
     },
   },
   {
@@ -134,7 +134,7 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
     "game": "136213844018 black",
     "gameRating": {
       "chessCom": 2650,
-      "modelOnly": 2600,
+      "modelOnly": 2650,
       "ours": 2600,
     },
   },
@@ -145,32 +145,32 @@ exports[`Game Rating model vs forum-reported chess.com values (weaker evidence) 
 [
   {
     "chessCom": 2100,
-    "ours": 1850,
+    "ours": 1950,
     "source": "141397243364 white (2025-08)",
   },
   {
     "chessCom": 2000,
-    "ours": 1700,
+    "ours": 1750,
     "source": "141397243364 black (2025-08)",
   },
   {
     "chessCom": 1600,
-    "ours": 1350,
+    "ours": 1450,
     "source": "imported, both 1000, winner (2024-01)",
   },
   {
     "chessCom": 1350,
-    "ours": 1200,
+    "ours": 1250,
     "source": "imported, both 1000, loser (2024-01)",
   },
   {
     "chessCom": 2450,
-    "ours": 2300,
+    "ours": 2350,
     "source": "imported, both 2000, winner (2024-01)",
   },
   {
     "chessCom": 2100,
-    "ours": 2050,
+    "ours": 2100,
     "source": "imported, both 2000, loser (2024-01)",
   },
 ]

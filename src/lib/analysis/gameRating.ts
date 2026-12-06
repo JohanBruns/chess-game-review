@@ -20,14 +20,16 @@ export interface GameRatingInput {
 //
 // SLOPE is the posterior weight of one accuracy point: accuracy scatters a lot between games of
 // equally rated beginners (±18 points at 200) and little between masters (±7.5 at 2600+), so one
-// point above expectation says ~11 Elo at 400 but ~40 at 2800. Fewer moves → noisier accuracy →
+// point above expectation says ~14 Elo at 400 but ~47 at 2800. Fewer moves → noisier accuracy →
 // smaller slope. SHIFT_LIMIT bounds how far a single game can move away from the rating (a
 // ~3000 player's deliberate 15 % game still came out at 2300).
 //
 // typicalAccuracy and its spread: chess.com's own accuracies by rating, rapid + blitz, ~4,000
 // reviewed games from the public API (2026-12). PRIOR_SD, ANCHOR_OFFSET and SHIFT_LIMIT: fitted
-// to the real chess.com Game Ratings known so far (gameRatingCalibration.test.ts) — few points,
-// so expect them to move as calibration points are added.
+// to the real chess.com Game Ratings known so far (gameRatingCalibration.test.ts): the best fit
+// to the forum-reported values that keeps the error on the 2026 calibration points at its
+// minimum (forum error 192 → 125, 2026 points unchanged). Few points, so expect them to move as
+// calibration points are added.
 //
 // Time control is deliberately not an input. Typical accuracy does differ by time class (bullet
 // ~78 % vs rapid ~89 % at 2600), but separate bullet/blitz/rapid curves fit the known chess.com
@@ -59,9 +61,9 @@ const ACCURACY_SPREAD: [elo: number, sd: number][] = [
 const ACCURACY_PER_ELO = 0.008
 // The spread above is for a typical game: ~30 rated moves per player (benchmark median).
 const TYPICAL_RATED_MOVES = 30
-const PRIOR_SD = 640
-const ANCHOR_OFFSET = 85
-const SHIFT_LIMIT = 730
+const PRIOR_SD = 725
+const ANCHOR_OFFSET = 105
+const SHIFT_LIMIT = 900
 
 // Without any rating (bare PGN): monotone piecewise-linear accuracy% → Elo table, a rough fit
 // to chess.com's published Game Rating examples. Below the first accuracy point the rating

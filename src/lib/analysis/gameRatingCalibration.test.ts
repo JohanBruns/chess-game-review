@@ -39,7 +39,7 @@ const BASELINE = {
   gameRatingMae: 50,
   accuracyMae: 3.6,
   modelOnlyGameRatingMae: 25,
-  forumModelOnlyGameRatingMae: 195,
+  forumModelOnlyGameRatingMae: 125,
 }
 
 function replay(fixture: Fixture): MoveAnalysis[] {
