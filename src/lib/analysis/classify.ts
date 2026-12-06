@@ -24,78 +24,47 @@ export interface MoveAnalysis {
   lossInWinPct: number
   classification: MoveClass
   accuracy: number
-  winPctAfterRaw?: number   // mover-perspective post-move win%; feeds T5 volatility trajectory
+  winPctAfterRaw?: number   // mover-perspective post-move win% (the swing the move created)
   phase?: GamePhase         // T7: opening/middlegame/endgame split, for phaseAccuracy
 }
 
+// Per-move accuracy from the win% the move gave away. Same curve shape as Lichess's
+// (103.1668·e^(−k·loss) − 3.1669), but with a steeper k: fitted, together with the power mean
+// below, to chess.com's own game accuracies (public-API `accuracies`) on ~400 rated games from
+// 200 to 3000 Elo — Lichess's k = 0.04354 forgives small losses far more than chess.com does.
+const MOVE_ACCURACY_DECAY = 0.09
+
 export function moveAccuracy(lossInWinPct: number): number {
-  const raw = 103.1668 * Math.exp(-0.04354 * lossInWinPct) - 3.1669
+  const raw = 103.1668 * Math.exp(-MOVE_ACCURACY_DECAY * lossInWinPct) - 3.1669
   return Math.min(100, Math.max(0, raw))
 }
 
-// Population standard deviation — used to weight per-move accuracy by local win% volatility.
-function stdDev(values: number[]): number {
-  if (values.length < 2) return 0
-  const mean = values.reduce((s, v) => s + v, 0) / values.length
-  const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length
-  return Math.sqrt(variance)
-}
+// Game accuracy = power mean (exponent < 1) of the per-move accuracies. Between the arithmetic
+// mean (p = 1) and the harmonic mean (p = −1): a blunder costs more than its plain share, but
+// unlike the former 50/50 blend of a volatility-weighted mean and a harmonic mean, a handful of
+// near-zero moves no longer collapse the whole game (that blend scored a 71 % chess.com game
+// as 56 %). Volatility weighting was dropped: refitted, it brought nothing against chess.com.
+const ACCURACY_POWER = 0.37
+// Floor per move inside the power mean (0^p is fine, but keeps the scale defined for p ≤ 0).
+const MOVE_ACCURACY_FLOOR = 1
 
-// Shared core of the Lichess/chess.com-style aggregation: mean of a volatility-weighted mean
-// and a harmonic mean over a given set of moves, instead of a plain arithmetic mean. The
-// harmonic mean punishes a single big blunder among otherwise-strong moves; the volatility
-// weighting gives more weight to accuracy in sharp (high win%-swing) positions. `trajectory`
-// is the full-game White-perspective win% map (see playerAccuracy) so the ±2-ply volatility
-// window can see across whatever slice `playerMoves` is (e.g. a single game phase).
-function aggregate(trajectory: Map<number, number>, playerMoves: MoveAnalysis[]): number | null {
+function aggregate(playerMoves: MoveAnalysis[]): number | null {
   if (playerMoves.length === 0) return null
-
-  // (a) Volatility-weighted mean: weight each accuracy by local win% std-dev (±2 plies),
-  //     floored at 0.5 so calm moves still count.
-  let weightSum = 0
-  let weightedAccSum = 0
-  for (const a of playerMoves) {
-    const window: number[] = []
-    for (let d = -2; d <= 2; d++) {
-      const v = trajectory.get(a.moveIndex + d)
-      if (v != null) window.push(v)
-    }
-    const weight = Math.max(0.5, stdDev(window))
-    weightSum += weight
-    weightedAccSum += weight * a.accuracy
-  }
-  const weightedMean = weightedAccSum / weightSum
-
-  // (b) Harmonic mean of the same accuracies (punishes the low outlier).
-  const harmonicMean =
-    playerMoves.length /
-    playerMoves.reduce((s, a) => s + 1 / Math.max(a.accuracy, 1e-9), 0)
-
-  return Math.min(100, Math.max(0, (weightedMean + harmonicMean) / 2))
-}
-
-// White-perspective win% trajectory across every ply that has a post-move eval.
-// winPctAfterRaw is stored MOVER-perspective; convert to one (White) perspective so the
-// volatility window measures real swing, not the per-ply side flip.
-function buildTrajectory(analyses: MoveAnalysis[]): Map<number, number> {
-  const trajectory = new Map<number, number>()
-  for (const a of analyses) {
-    if (a.winPctAfterRaw == null) continue
-    trajectory.set(a.moveIndex, a.moveIndex % 2 === 0 ? a.winPctAfterRaw : 100 - a.winPctAfterRaw)
-  }
-  return trajectory
+  const sum = playerMoves.reduce(
+    (s, a) => s + Math.max(a.accuracy, MOVE_ACCURACY_FLOOR) ** ACCURACY_POWER, 0,
+  )
+  return Math.min(100, Math.max(0, (sum / playerMoves.length) ** (1 / ACCURACY_POWER)))
 }
 
 export function playerAccuracy(
   analyses: MoveAnalysis[],
   player: 'white' | 'black',
 ): number | null {
-  const trajectory = buildTrajectory(analyses)
   const playerMoves = analyses.filter(a =>
     (player === 'white' ? a.moveIndex % 2 === 0 : a.moveIndex % 2 !== 0) &&
     a.classification !== 'Book' && a.classification !== 'Forced',
   )
-  return aggregate(trajectory, playerMoves)
+  return aggregate(playerMoves)
 }
 
 // T7: same aggregation as playerAccuracy, split into opening/middlegame/endgame using each
@@ -106,13 +75,12 @@ export function phaseAccuracy(
   analyses: MoveAnalysis[],
   player: 'white' | 'black',
 ): { opening: number | null; middlegame: number | null; endgame: number | null } {
-  const trajectory = buildTrajectory(analyses)
   const isPlayerMove = (a: MoveAnalysis) =>
     (player === 'white' ? a.moveIndex % 2 === 0 : a.moveIndex % 2 !== 0) &&
     a.classification !== 'Book' && a.classification !== 'Forced'
 
   const forPhase = (phase: GamePhase) =>
-    aggregate(trajectory, analyses.filter(a => isPlayerMove(a) && a.phase === phase))
+    aggregate(analyses.filter(a => isPlayerMove(a) && a.phase === phase))
 
   return {
     opening: forPhase('opening'),

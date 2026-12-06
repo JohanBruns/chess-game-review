@@ -54,6 +54,8 @@ const GAMES: { id: string; player: string; month: string }[] = [
   { id: '174288505864', player: 'jojo2go', month: '2026/09' },
   // Game Rating calibration (gameRatingCalibration.test.ts): chess.com Game Review read 2026-12-06
   { id: '188905362084', player: 'jojo2go', month: '2026/12' },
+  // chess.com Help Center example ("How is Game Rating calculated in Game Review?")
+  { id: '136213844018', player: 'samcopeland', month: '2025/03' },
 ]
 
 export interface ParityFixture {

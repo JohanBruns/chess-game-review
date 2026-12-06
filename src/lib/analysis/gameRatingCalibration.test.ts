@@ -7,10 +7,11 @@ import { estimateGameRating } from './gameRating'
 import type { EvalResult } from '../engine/uci'
 import { CALIBRATION_POINTS } from './__fixtures__/gameRatingCalibration'
 import g188905362084 from './__fixtures__/parity/188905362084.json'
+import g136213844018 from './__fixtures__/parity/136213844018.json'
 
 // Game Rating calibration against real chess.com Game Reviews (see the fixture file). Each
 // point is replayed through the pipeline App.tsx runs (opening detection → buildMoveAnalyses →
-// buildGameSummary with the opponent's Elo) on frozen engine evals.
+// buildGameSummary with both players' Elo) on frozen engine evals.
 //
 // These are ratchets, not targets: every baseline below is the error measured when the point
 // was added. A change to gameRating.ts or the accuracy aggregation may not make the
@@ -18,8 +19,8 @@ import g188905362084 from './__fixtures__/parity/188905362084.json'
 //
 // Two errors are tracked separately because they can cancel out:
 // - end-to-end: our Game Rating (from our own accuracy) vs chess.com's Game Rating.
-// - table only: our accuracy→Elo mapping fed with chess.com's accuracy vs chess.com's Game
-//   Rating — the error that is left once our accuracy matches chess.com's.
+// - model only: our rating model (gameRating.ts) fed with chess.com's accuracy vs chess.com's
+//   Game Rating — the error that is left once our accuracy matches chess.com's.
 
 interface Fixture {
   id: string
@@ -31,12 +32,13 @@ interface Fixture {
 
 const FIXTURES: Record<string, Fixture> = {
   '188905362084': g188905362084,
+  '136213844018': g136213844018,
 }
 
 const BASELINE = {
-  gameRatingMae: 300,
-  accuracyMae: 15.4,
-  tableOnlyGameRatingMae: 275,
+  gameRatingMae: 50,
+  accuracyMae: 3.6,
+  modelOnlyGameRatingMae: 25,
 }
 
 function replay(fixture: Fixture): MoveAnalysis[] {
@@ -54,14 +56,15 @@ const rows = CALIBRATION_POINTS.flatMap(point => {
   const fixture = FIXTURES[point.id]
   const analyses = replay(fixture)
   return (['white', 'black'] as const).map(side => {
+    const playerElo = (side === 'white' ? fixture.whiteElo : fixture.blackElo) ?? undefined
     const opponentElo = (side === 'white' ? fixture.blackElo : fixture.whiteElo) ?? undefined
-    const ours = buildGameSummary(analyses, side, opponentElo)
+    const ours = buildGameSummary(analyses, side, { playerElo, opponentElo })
     const chessCom = point[side]
     return {
       label: `${point.id} ${side}`,
       chessCom,
       ours,
-      tableOnlyRating: estimateGameRating({ analyses, player: side, accuracy: chessCom.accuracy, opponentElo }),
+      modelOnlyRating: estimateGameRating({ analyses, player: side, accuracy: chessCom.accuracy, playerElo, opponentElo }),
     }
   })
 })
@@ -83,9 +86,9 @@ describe('Game Rating calibration against chess.com', () => {
     expect(mae(errors)).toBeLessThanOrEqual(BASELINE.accuracyMae)
   })
 
-  it('accuracy→Elo table error (fed chess.com accuracy) does not exceed the baseline', () => {
-    const errors = rows.map(r => r.tableOnlyRating! - r.chessCom.gameRating)
-    expect(mae(errors)).toBeLessThanOrEqual(BASELINE.tableOnlyGameRatingMae)
+  it('rating model error (fed chess.com accuracy) does not exceed the baseline', () => {
+    const errors = rows.map(r => r.modelOnlyRating! - r.chessCom.gameRating)
+    expect(mae(errors)).toBeLessThanOrEqual(BASELINE.modelOnlyGameRatingMae)
   })
 
   // Pins the measured values so a reviewer sees the full chess.com-vs-ours comparison (and any
@@ -93,7 +96,7 @@ describe('Game Rating calibration against chess.com', () => {
   it('comparison table', () => {
     const table = rows.map(r => ({
       game: r.label,
-      gameRating: { chessCom: r.chessCom.gameRating, ours: r.ours.gameRating, tableOnly: r.tableOnlyRating },
+      gameRating: { chessCom: r.chessCom.gameRating, ours: r.ours.gameRating, modelOnly: r.modelOnlyRating },
       accuracy: { chessCom: r.chessCom.accuracy, ours: Math.round(r.ours.accuracy! * 10) / 10 },
       // [chess.com, ours] for every move class where the counts differ.
       countsDiff: Object.fromEntries(

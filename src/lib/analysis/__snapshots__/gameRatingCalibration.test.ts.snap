@@ -5,7 +5,7 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
   {
     "accuracy": {
       "chessCom": 71.3,
-      "ours": 56.2,
+      "ours": 64,
     },
     "countsDiff": {
       "Blunder": [
@@ -32,14 +32,14 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
     "game": "188905362084 white",
     "gameRating": {
       "chessCom": 800,
-      "ours": 450,
-      "tableOnly": 1000,
+      "modelOnly": 800,
+      "ours": 700,
     },
   },
   {
     "accuracy": {
       "chessCom": 76.5,
-      "ours": 60.9,
+      "ours": 71.1,
     },
     "countsDiff": {
       "Best": [
@@ -70,8 +70,72 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
     "game": "188905362084 black",
     "gameRating": {
       "chessCom": 900,
-      "ours": 650,
-      "tableOnly": 1250,
+      "modelOnly": 950,
+      "ours": 850,
+    },
+  },
+  {
+    "accuracy": {
+      "chessCom": 75.7,
+      "ours": 75.3,
+    },
+    "countsDiff": {
+      "Best": [
+        11,
+        13,
+      ],
+      "Good": [
+        3,
+        5,
+      ],
+      "Inaccuracy": [
+        7,
+        5,
+      ],
+      "Mistake": [
+        3,
+        1,
+      ],
+    },
+    "game": "136213844018 white",
+    "gameRating": {
+      "chessCom": 2200,
+      "modelOnly": 2200,
+      "ours": 2200,
+    },
+  },
+  {
+    "accuracy": {
+      "chessCom": 88.4,
+      "ours": 87.5,
+    },
+    "countsDiff": {
+      "Best": [
+        14,
+        18,
+      ],
+      "Brilliant": [
+        1,
+        0,
+      ],
+      "Excellent": [
+        1,
+        4,
+      ],
+      "Great": [
+        3,
+        0,
+      ],
+      "Inaccuracy": [
+        6,
+        3,
+      ],
+    },
+    "game": "136213844018 black",
+    "gameRating": {
+      "chessCom": 2650,
+      "modelOnly": 2600,
+      "ours": 2600,
     },
   },
 ]

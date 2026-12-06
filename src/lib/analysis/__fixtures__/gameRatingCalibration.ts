@@ -45,4 +45,29 @@ export const CALIBRATION_POINTS: CalibrationPoint[] = [
       },
     },
   },
+  {
+    // The worked example in chess.com's Help Center article "How is Game Rating calculated in
+    // Game Review?" (screenshot, 2026-02): an anonymous 2391 vs NM Sam Copeland (2404), 3+0
+    // blitz, White resigned. Identified by ratings, side, time control and the per-class
+    // counts (32 moves each). The public API still stores this game's original-review
+    // accuracies (70.91 / 87.09); the values below are the article's later review.
+    id: '136213844018',
+    readOn: '2026-12-06',
+    white: {
+      accuracy: 75.7,
+      gameRating: 2200,
+      counts: {
+        Brilliant: 0, Great: 0, Best: 11, Excellent: 3, Good: 3, Book: 4,
+        Inaccuracy: 7, Mistake: 3, Miss: 0, Blunder: 1,
+      },
+    },
+    black: {
+      accuracy: 88.4,
+      gameRating: 2650,
+      counts: {
+        Brilliant: 1, Great: 3, Best: 14, Excellent: 1, Good: 3, Book: 4,
+        Inaccuracy: 6, Mistake: 0, Miss: 0, Blunder: 0,
+      },
+    },
+  },
 ]
