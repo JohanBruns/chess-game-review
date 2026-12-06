@@ -71,3 +71,32 @@ export const CALIBRATION_POINTS: CalibrationPoint[] = [
     },
   },
 ]
+
+// Weaker evidence: Game Ratings other people reported in chess.com forum threads, with
+// chess.com's accuracy but without per-class counts or frozen evals — so only the rating model
+// (gameRating.ts fed chess.com's accuracy) can be checked against them. Older reviews may come
+// from an earlier version of chess.com's model, and the same game reviewed twice has shown
+// different numbers (app vs web), so these are tracked but not fitted.
+export interface ModelOnlyPoint {
+  source: string
+  playerElo: number
+  opponentElo: number
+  // chess.com's accuracy for this side, and the player's moves after the opening book.
+  accuracy: number
+  ratedMoves: number
+  gameRating: number
+}
+
+export const MODEL_ONLY_POINTS: ModelOnlyPoint[] = [
+  // Elroch (1352) vs CendreMagicien (1412), 2+1 bullet, game 141397243364, reviewed in the
+  // phone app (forum "Accuracy versus game rating", 2025-08-02, post #8). 61 moves each.
+  { source: '141397243364 white (2025-08)', playerElo: 1352, opponentElo: 1412, accuracy: 89.4, ratedMoves: 57, gameRating: 2100 },
+  { source: '141397243364 black (2025-08)', playerElo: 1412, opponentElo: 1352, accuracy: 82.5, ratedMoves: 57, gameRating: 2000 },
+  // One imported game reviewed twice with edited rating headers (forum "Another perfect game of
+  // chess, but why only 2650 rating??", 2024-01-14, post #17): the anchoring experiment. Move
+  // count not given; 30 assumed.
+  { source: 'imported, both 1000, winner (2024-01)', playerElo: 1000, opponentElo: 1000, accuracy: 90.2, ratedMoves: 30, gameRating: 1600 },
+  { source: 'imported, both 1000, loser (2024-01)', playerElo: 1000, opponentElo: 1000, accuracy: 81, ratedMoves: 30, gameRating: 1350 },
+  { source: 'imported, both 2000, winner (2024-01)', playerElo: 2000, opponentElo: 2000, accuracy: 90.2, ratedMoves: 30, gameRating: 2450 },
+  { source: 'imported, both 2000, loser (2024-01)', playerElo: 2000, opponentElo: 2000, accuracy: 81, ratedMoves: 30, gameRating: 2100 },
+]

@@ -5,7 +5,7 @@ import { detectOpening } from './openings'
 import { buildGameSummary } from './summary'
 import { estimateGameRating } from './gameRating'
 import type { EvalResult } from '../engine/uci'
-import { CALIBRATION_POINTS } from './__fixtures__/gameRatingCalibration'
+import { CALIBRATION_POINTS, MODEL_ONLY_POINTS } from './__fixtures__/gameRatingCalibration'
 import g188905362084 from './__fixtures__/parity/188905362084.json'
 import g136213844018 from './__fixtures__/parity/136213844018.json'
 
@@ -39,6 +39,7 @@ const BASELINE = {
   gameRatingMae: 50,
   accuracyMae: 3.6,
   modelOnlyGameRatingMae: 25,
+  forumModelOnlyGameRatingMae: 195,
 }
 
 function replay(fixture: Fixture): MoveAnalysis[] {
@@ -106,5 +107,28 @@ describe('Game Rating calibration against chess.com', () => {
       ),
     }))
     expect(table).toMatchSnapshot()
+  })
+})
+
+// Synthetic move list: `n` rated moves for White (estimateGameRating only counts them).
+const ratedMoves = (n: number): MoveAnalysis[] =>
+  Array.from({ length: n }, (_, i) => ({ moveIndex: i * 2, lossInWinPct: 0, classification: 'Good', accuracy: 100 }))
+
+describe('Game Rating model vs forum-reported chess.com values (weaker evidence)', () => {
+  const modelOnlyRows = MODEL_ONLY_POINTS.map(p => ({
+    source: p.source,
+    chessCom: p.gameRating,
+    ours: estimateGameRating({
+      analyses: ratedMoves(p.ratedMoves), player: 'white', accuracy: p.accuracy,
+      playerElo: p.playerElo, opponentElo: p.opponentElo,
+    })!,
+  }))
+
+  it('error does not exceed the baseline', () => {
+    expect(mae(modelOnlyRows.map(r => r.ours - r.chessCom))).toBeLessThanOrEqual(BASELINE.forumModelOnlyGameRatingMae)
+  })
+
+  it('comparison table', () => {
+    expect(modelOnlyRows).toMatchSnapshot()
   })
 })

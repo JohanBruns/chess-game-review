@@ -140,3 +140,38 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
   },
 ]
 `;
+
+exports[`Game Rating model vs forum-reported chess.com values (weaker evidence) > comparison table 1`] = `
+[
+  {
+    "chessCom": 2100,
+    "ours": 1850,
+    "source": "141397243364 white (2025-08)",
+  },
+  {
+    "chessCom": 2000,
+    "ours": 1700,
+    "source": "141397243364 black (2025-08)",
+  },
+  {
+    "chessCom": 1600,
+    "ours": 1350,
+    "source": "imported, both 1000, winner (2024-01)",
+  },
+  {
+    "chessCom": 1350,
+    "ours": 1200,
+    "source": "imported, both 1000, loser (2024-01)",
+  },
+  {
+    "chessCom": 2450,
+    "ours": 2300,
+    "source": "imported, both 2000, winner (2024-01)",
+  },
+  {
+    "chessCom": 2100,
+    "ours": 2050,
+    "source": "imported, both 2000, loser (2024-01)",
+  },
+]
+`;
