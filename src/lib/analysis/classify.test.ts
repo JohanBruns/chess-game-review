@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { Chess, type Move } from 'chess.js'
 import type { EvalResult } from '../engine/useEngine'
 import { winPct, classifyMove, isSacrifice, sacrificeSquares, sacrificeRegained, buildMoveAnalyses, moveAccuracy, playerAccuracy, phaseAccuracy, findKeyMoments } from './classify'
-import type { MoveAnalysis, MoveClass } from './classify'
+import type { MoveAnalysis } from './classify'
 
 // Minimal helpers — buildMoveAnalyses only reads .san from Move and .cp/.mate/.bestMoveSan from EvalResult
 const mv = (san: string) => ({ san } as unknown as Move)
@@ -682,16 +682,16 @@ describe('moveAccuracy', () => {
     expect(moveAccuracy(0)).toBeLessThanOrEqual(100)
   })
 
-  it('returns ~79.8 at loss=5', () => {
-    expect(moveAccuracy(5)).toBeCloseTo(79.8, 0)
+  it('returns ~62.6 at loss=5', () => {
+    expect(moveAccuracy(5)).toBeCloseTo(62.6, 0)
   })
 
-  it('returns ~63.6 at loss=10', () => {
-    expect(moveAccuracy(10)).toBeCloseTo(63.6, 0)
+  it('returns ~38.8 at loss=10', () => {
+    expect(moveAccuracy(10)).toBeCloseTo(38.8, 0)
   })
 
-  it('returns ~40.0 at loss=20', () => {
-    expect(moveAccuracy(20)).toBeCloseTo(40.0, 0)
+  it('returns ~13.9 at loss=20', () => {
+    expect(moveAccuracy(20)).toBeCloseTo(13.9, 0)
   })
 
   it('is clamped to 0 for very large loss', () => {
@@ -840,45 +840,34 @@ describe('playerAccuracy', () => {
       { moveIndex: 0, lossInWinPct: 0, classification: 'Forced', accuracy: 100 },
       { moveIndex: 2, lossInWinPct: 30, classification: 'Blunder', accuracy: 10 },
     ]
-    expect(playerAccuracy(analyses, 'white')).toBe(10)
+    expect(playerAccuracy(analyses, 'white')).toBeCloseTo(10, 6)
   })
 
-  it('scores a big blunder among strong moves below the old arithmetic mean', () => {
-    // Equal winPctAfterRaw across all moves → uniform volatility weights → weightedMean
-    // equals the old plain arithmetic mean; the harmonic-mean term is what drags the
-    // combined score below it (T5 acceptance: punish the outlier instead of averaging it away).
+  it('scores a big blunder among strong moves between the harmonic and the arithmetic mean', () => {
+    // Power mean (p = 0.37): the blunder costs more than its plain share of the arithmetic mean,
+    // but doesn't collapse the game the way a harmonic mean does.
     const analyses: MoveAnalysis[] = [
-      { moveIndex: 0, lossInWinPct: 0.1, classification: 'Excellent', accuracy: 99, winPctAfterRaw: 70 },
-      { moveIndex: 2, lossInWinPct: 0.1, classification: 'Excellent', accuracy: 99, winPctAfterRaw: 70 },
-      { moveIndex: 4, lossInWinPct: 30, classification: 'Blunder', accuracy: 20, winPctAfterRaw: 70 },
-      { moveIndex: 6, lossInWinPct: 0.1, classification: 'Excellent', accuracy: 99, winPctAfterRaw: 70 },
+      { moveIndex: 0, lossInWinPct: 0.1, classification: 'Excellent', accuracy: 99 },
+      { moveIndex: 2, lossInWinPct: 0.1, classification: 'Excellent', accuracy: 99 },
+      { moveIndex: 4, lossInWinPct: 30, classification: 'Blunder', accuracy: 20 },
+      { moveIndex: 6, lossInWinPct: 0.1, classification: 'Excellent', accuracy: 99 },
     ]
-    const oldArithmeticMean = (99 + 99 + 20 + 99) / 4 // 79.25
+    const arithmeticMean = (99 + 99 + 20 + 99) / 4 // 79.25
+    const harmonicMean = 4 / (3 / 99 + 1 / 20) // 49.8
     const acc = playerAccuracy(analyses, 'white')!
-    expect(acc).toBeLessThan(oldArithmeticMean)
-    expect(acc).toBeCloseTo(64.5, 0)
+    expect(acc).toBeLessThan(arithmeticMean)
+    expect(acc).toBeGreaterThan(harmonicMean)
+    expect(acc).toBeCloseTo(71.9, 0)
   })
 
-  it('weights a blunder in a volatile position more heavily than in a calm one', () => {
-    // White moves: index 0 (acc 100) and index 6 (acc 40). Odd indices are black fillers
-    // (auto-excluded from white) used only to shape the win% trajectory around index 6.
-    // winPctAfterRaw is MOVER-perspective, so an odd (black) index storing X yields a
-    // White-perspective trajectory value of 100-X.
-    const base = (
-      moveIndex: number, accuracy: number, cls: MoveClass, winPctAfterRaw: number,
-    ): MoveAnalysis => ({ moveIndex, lossInWinPct: 0, classification: cls, accuracy, winPctAfterRaw })
-
-    // Calm: white-perspective trajectory is flat (50) around index 6 → weight floors at 0.5.
-    const calm: MoveAnalysis[] = [
-      base(0, 100, 'Best', 50), base(1, 0, 'Good', 50),
-      base(5, 0, 'Good', 50), base(6, 40, 'Blunder', 50), base(7, 0, 'Good', 50),
-    ]
-    // Volatile: white-perspective trajectory swings 80/50/20 around index 6 → high std-dev.
-    const volatile: MoveAnalysis[] = [
-      base(0, 100, 'Best', 50), base(1, 0, 'Good', 50),
-      base(5, 0, 'Good', 80), base(6, 40, 'Blunder', 50), base(7, 0, 'Good', 20),
-    ]
-    expect(playerAccuracy(volatile, 'white')!).toBeLessThan(playerAccuracy(calm, 'white')!)
+  it('a near-zero move does not collapse the game score', () => {
+    // 29 good moves and one 0-accuracy blunder: the old harmonic half dropped such a game
+    // toward ~50; chess.com keeps it in the 70s-80s.
+    const analyses: MoveAnalysis[] = Array.from({ length: 30 }, (_, i) => ({
+      moveIndex: i * 2, lossInWinPct: i === 0 ? 60 : 1, classification: i === 0 ? 'Blunder' : 'Best',
+      accuracy: i === 0 ? 0 : 90,
+    }))
+    expect(playerAccuracy(analyses, 'white')!).toBeGreaterThan(80)
   })
 })
 
@@ -918,7 +907,7 @@ describe('phaseAccuracy', () => {
     ]
     // If Book/Forced counted, the mean would sit near (100+100+10)/3 ≈ 70; excluded, it must
     // equal the Blunder's own accuracy.
-    expect(phaseAccuracy(analyses, 'white').opening).toBe(10)
+    expect(phaseAccuracy(analyses, 'white').opening).toBeCloseTo(10, 6)
   })
 
   it('agrees with playerAccuracy when every move shares the same phase (consistency check)', () => {

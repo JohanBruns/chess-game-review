@@ -54,11 +54,11 @@ export interface GameSummary {
 export function buildGameSummary(
   analyses: MoveAnalysis[],
   player: 'white' | 'black',
-  opponentElo?: number,
+  ratings: { playerElo?: number; opponentElo?: number } = {},
 ): GameSummary {
   const accuracy = playerAccuracy(analyses, player)
   const phaseAcc = phaseAccuracy(analyses, player)
-  const gameRating = estimateGameRating({ analyses, player, accuracy, opponentElo })
+  const gameRating = estimateGameRating({ analyses, player, accuracy, ...ratings })
 
   return {
     accuracy,

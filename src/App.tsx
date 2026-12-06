@@ -183,12 +183,12 @@ function App() {
   }, [keyMoments, settings.reviewAs])
 
   const whiteSummary = useMemo(
-    () => buildGameSummary(moveAnalyses ?? [], 'white', blackElo),
-    [moveAnalyses, blackElo],
+    () => buildGameSummary(moveAnalyses ?? [], 'white', { playerElo: whiteElo, opponentElo: blackElo }),
+    [moveAnalyses, whiteElo, blackElo],
   )
   const blackSummary = useMemo(
-    () => buildGameSummary(moveAnalyses ?? [], 'black', whiteElo),
-    [moveAnalyses, whiteElo],
+    () => buildGameSummary(moveAnalyses ?? [], 'black', { playerElo: blackElo, opponentElo: whiteElo }),
+    [moveAnalyses, whiteElo, blackElo],
   )
 
   // Sidebar chapter: 'setup' (loading/analyzing, today's move-list stack), 'summary' (chess.com's

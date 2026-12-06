@@ -1,0 +1,177 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Game Rating calibration against chess.com > comparison table 1`] = `
+[
+  {
+    "accuracy": {
+      "chessCom": 71.3,
+      "ours": 64,
+    },
+    "countsDiff": {
+      "Blunder": [
+        4,
+        3,
+      ],
+      "Book": [
+        1,
+        2,
+      ],
+      "Excellent": [
+        10,
+        8,
+      ],
+      "Inaccuracy": [
+        0,
+        1,
+      ],
+      "Miss": [
+        0,
+        1,
+      ],
+    },
+    "game": "188905362084 white",
+    "gameRating": {
+      "chessCom": 800,
+      "modelOnly": 800,
+      "ours": 700,
+    },
+  },
+  {
+    "accuracy": {
+      "chessCom": 76.5,
+      "ours": 71.1,
+    },
+    "countsDiff": {
+      "Best": [
+        16,
+        12,
+      ],
+      "Excellent": [
+        4,
+        8,
+      ],
+      "Good": [
+        1,
+        3,
+      ],
+      "Great": [
+        4,
+        2,
+      ],
+      "Inaccuracy": [
+        1,
+        0,
+      ],
+      "Mistake": [
+        1,
+        2,
+      ],
+    },
+    "game": "188905362084 black",
+    "gameRating": {
+      "chessCom": 900,
+      "modelOnly": 1000,
+      "ours": 900,
+    },
+  },
+  {
+    "accuracy": {
+      "chessCom": 75.7,
+      "ours": 75.3,
+    },
+    "countsDiff": {
+      "Best": [
+        11,
+        13,
+      ],
+      "Good": [
+        3,
+        5,
+      ],
+      "Inaccuracy": [
+        7,
+        5,
+      ],
+      "Mistake": [
+        3,
+        1,
+      ],
+    },
+    "game": "136213844018 white",
+    "gameRating": {
+      "chessCom": 2200,
+      "modelOnly": 2200,
+      "ours": 2150,
+    },
+  },
+  {
+    "accuracy": {
+      "chessCom": 88.4,
+      "ours": 87.5,
+    },
+    "countsDiff": {
+      "Best": [
+        14,
+        18,
+      ],
+      "Brilliant": [
+        1,
+        0,
+      ],
+      "Excellent": [
+        1,
+        4,
+      ],
+      "Great": [
+        3,
+        0,
+      ],
+      "Inaccuracy": [
+        6,
+        3,
+      ],
+    },
+    "game": "136213844018 black",
+    "gameRating": {
+      "chessCom": 2650,
+      "modelOnly": 2650,
+      "ours": 2600,
+    },
+  },
+]
+`;
+
+exports[`Game Rating model vs forum-reported chess.com values (weaker evidence) > comparison table 1`] = `
+[
+  {
+    "chessCom": 2100,
+    "ours": 1950,
+    "source": "141397243364 white (2025-08)",
+  },
+  {
+    "chessCom": 2000,
+    "ours": 1750,
+    "source": "141397243364 black (2025-08)",
+  },
+  {
+    "chessCom": 1600,
+    "ours": 1450,
+    "source": "imported, both 1000, winner (2024-01)",
+  },
+  {
+    "chessCom": 1350,
+    "ours": 1250,
+    "source": "imported, both 1000, loser (2024-01)",
+  },
+  {
+    "chessCom": 2450,
+    "ours": 2350,
+    "source": "imported, both 2000, winner (2024-01)",
+  },
+  {
+    "chessCom": 2100,
+    "ours": 2100,
+    "source": "imported, both 2000, loser (2024-01)",
+  },
+]
+`;

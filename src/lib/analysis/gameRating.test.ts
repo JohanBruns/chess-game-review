@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { estimateGameRating } from './gameRating'
+import { estimateGameRating, accuracySlope, typicalAccuracy } from './gameRating'
 import type { MoveAnalysis, MoveClass } from './classify'
 
 // moveIndex parity picks the player: even = white, odd = black.
@@ -109,5 +109,63 @@ describe('estimateGameRating', () => {
     const analyses = bigGoodGame('black')
     const rating = estimateGameRating({ analyses, player: 'black', accuracy: 85 })
     expect(rating).not.toBeNull()
+  })
+})
+
+describe('estimateGameRating — anchored on the player rating (chess.com model)', () => {
+  it('at the typical accuracy for the rating, lands just above that rating', () => {
+    const rating = estimateGameRating({
+      analyses: bigGoodGame('white', 30), player: 'white', accuracy: typicalAccuracy(1500), playerElo: 1500,
+    })!
+    expect(rating).toBeGreaterThanOrEqual(1500)
+    expect(rating).toBeLessThanOrEqual(1650)
+  })
+
+  it('the same game scores higher for a higher-rated player', () => {
+    const at = (playerElo: number) =>
+      estimateGameRating({ analyses: bigGoodGame('white', 30), player: 'white', accuracy: 80, playerElo })!
+    expect(at(2000)).toBeGreaterThan(at(1200))
+  })
+
+  it('one accuracy point is worth more Elo at master level than among beginners', () => {
+    expect(accuracySlope(2600, 30)).toBeGreaterThan(2 * accuracySlope(400, 30))
+  })
+
+  it('a short game moves less away from the rating than a long one', () => {
+    expect(accuracySlope(1500, 5)).toBeLessThan(accuracySlope(1500, 40))
+  })
+
+  it('a single game cannot move the estimate arbitrarily far from the rating', () => {
+    // A ~3000 player's deliberate 15 % game still came out at 2300 on chess.com.
+    const rating = estimateGameRating({
+      analyses: bigGoodGame('white', 40), player: 'white', accuracy: 15, playerElo: 3000,
+    })!
+    expect(rating).toBeGreaterThanOrEqual(2200)
+    expect(rating).toBeLessThan(3000)
+  })
+
+  it('a near-perfect game by a top player can go above 3500, as on chess.com', () => {
+    const rating = estimateGameRating({
+      analyses: bigGoodGame('white', 30), player: 'white', accuracy: 97, playerElo: 3300,
+    })!
+    expect(rating).toBeGreaterThan(3500)
+    expect(rating).toBeLessThanOrEqual(4000)
+  })
+
+  it('falls back to the opponent rating as anchor when the own rating is missing', () => {
+    const withOpponent = estimateGameRating({
+      analyses: bigGoodGame('white', 30), player: 'white', accuracy: 80, opponentElo: 2000,
+    })
+    const withOwn = estimateGameRating({
+      analyses: bigGoodGame('white', 30), player: 'white', accuracy: 80, playerElo: 2000,
+    })
+    expect(withOpponent).toBe(withOwn)
+  })
+
+  it('matches the chess.com Help Center example (2391 @ 75.7 % → 2200, 2404 @ 88.4 % → 2650)', () => {
+    const at = (playerElo: number, accuracy: number) =>
+      estimateGameRating({ analyses: bigGoodGame('white', 28), player: 'white', accuracy, playerElo })!
+    expect(Math.abs(at(2391, 75.7) - 2200)).toBeLessThanOrEqual(50)
+    expect(Math.abs(at(2404, 88.4) - 2650)).toBeLessThanOrEqual(50)
   })
 })

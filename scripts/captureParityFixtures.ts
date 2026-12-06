@@ -1,7 +1,8 @@
 // Captures the engine evals of the chess.com parity reference games into JSON fixtures for
 // src/lib/analysis/parity.test.ts:
 //
-//   npm run capture:parity
+//   npm run capture:parity              (all games)
+//   npm run capture:parity -- <id> ...  (only these games)
 //
 // Fetches each game's PGN from the official chess.com public API (monthly archive), keeps only
 // what classification needs (SAN moves + Elo), and analyzes the game with the shipped Stockfish
@@ -51,6 +52,10 @@ const GAMES: { id: string; player: string; month: string }[] = [
   { id: '172536947728', player: 'jojo2go', month: '2026/08' },
   { id: '173675004502', player: 'jojo2go', month: '2026/08' },
   { id: '174288505864', player: 'jojo2go', month: '2026/09' },
+  // Game Rating calibration (gameRatingCalibration.test.ts): chess.com Game Review read 2026-12-06
+  { id: '188905362084', player: 'jojo2go', month: '2026/12' },
+  // chess.com Help Center example ("How is Game Rating calculated in Game Review?")
+  { id: '136213844018', player: 'samcopeland', month: '2025/03' },
 ]
 
 export interface ParityFixture {
@@ -117,7 +122,11 @@ async function runBatch(jobs: SearchJob[]): Promise<EvalResult[]> {
   return results
 }
 
-for (const { id, player, month } of GAMES) {
+const onlyIds = process.argv.slice(2)
+const selected = onlyIds.length > 0 ? GAMES.filter(g => onlyIds.includes(g.id)) : GAMES
+if (selected.length === 0) throw new Error(`no reference game matches ${onlyIds.join(', ')}`)
+
+for (const { id, player, month } of selected) {
   const game = await loadGame(id, player, month)
   const chess = new Chess()
   for (const san of game.sans) chess.move(san)
