@@ -28,6 +28,12 @@ export interface GameRatingInput {
 // reviewed games from the public API (2026-12). PRIOR_SD, ANCHOR_OFFSET and SHIFT_LIMIT: fitted
 // to the real chess.com Game Ratings known so far (gameRatingCalibration.test.ts) — few points,
 // so expect them to move as calibration points are added.
+//
+// Time control is deliberately not an input. Typical accuracy does differ by time class (bullet
+// ~78 % vs rapid ~89 % at 2600), but separate bullet/blitz/rapid curves fit the known chess.com
+// Game Ratings no better (mean error 100 vs 108 on six values, incl. a bullet game), and chess.com
+// users report the Game Rating ignores time control (forum "Is the game rating taking into
+// account time control?", 2026-11).
 const TYPICAL_ACCURACY: [elo: number, accuracy: number][] = [
   [200, 65.7],
   [600, 70.4],
