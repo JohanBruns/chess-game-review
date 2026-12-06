@@ -1,0 +1,5 @@
+# The shipped Stockfish build must stay byte-identical to the npm package's copy
+# (scripts/nodeEngine.ts asserts it), so never convert its line endings.
+public/engine/** -text
+# vitest writes snapshots with LF; an LF checkout keeps a test run from rewriting them.
+*.snap text eol=lf
