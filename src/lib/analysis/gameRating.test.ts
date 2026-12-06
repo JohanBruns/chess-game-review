@@ -144,6 +144,14 @@ describe('estimateGameRating — anchored on the player rating (chess.com model)
     expect(rating).toBeLessThan(3000)
   })
 
+  it('a near-perfect game by a top player can go above 3500, as on chess.com', () => {
+    const rating = estimateGameRating({
+      analyses: bigGoodGame('white', 30), player: 'white', accuracy: 97, playerElo: 3300,
+    })!
+    expect(rating).toBeGreaterThan(3500)
+    expect(rating).toBeLessThanOrEqual(4000)
+  })
+
   it('falls back to the opponent rating as anchor when the own rating is missing', () => {
     const withOpponent = estimateGameRating({
       analyses: bigGoodGame('white', 30), player: 'white', accuracy: 80, opponentElo: 2000,

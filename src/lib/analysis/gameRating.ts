@@ -108,7 +108,9 @@ const CLASS_ADJUSTMENT: Partial<Record<MoveAnalysis['classification'], number>> 
 }
 
 const RATING_MIN = 100
-const RATING_MAX = 3500
+// chess.com shows Game Ratings above 3500 (3550 for a 96.9 % game), so the cap only guards
+// against nonsense; SHIFT_LIMIT is what bounds the anchored model.
+const RATING_MAX = 4000
 const ROUND_TO = 50
 
 export function estimateGameRating(input: GameRatingInput): number | null {
