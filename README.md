@@ -41,9 +41,17 @@ There's also an even simpler option without an extension at all: a so-called **b
 
 ---
 
-## On iPhone
+## On iPhone and iPad
 
-No extension needed: add the app to the Home Screen and just open it — it loads and analyzes your newest game by itself, or load another with **Paste link**. An iOS Shortcut also puts **Analyze game** into the chess.com app's share sheet: it sends the game as a notification, and one tap opens it in the app. On phones the board sits above the analysis. Setup: [`docs/iphone.md`](docs/iphone.md).
+Nothing to download from the App Store. Open the website in **Safari**, tap **Share** → **Add to Home Screen**, and Game Review gets its own icon and opens like a normal app.
+
+Each time you open it, it fetches your newest chess.com game and analyzes it right away. You only enter your chess.com username once.
+
+If you like, you can also get an **Analyze game** button inside the chess.com app. It takes about five minutes to set up.
+
+On iPhone the board sits above the analysis, like in the chess.com app. On iPad the board and analysis usually sit side by side, like on a computer.
+
+**Step-by-step guide:** [Game Review on iPhone and iPad](docs/iphone.md)
 
 ---
 
