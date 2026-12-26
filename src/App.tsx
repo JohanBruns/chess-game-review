@@ -621,11 +621,14 @@ function App() {
   // bottom instead of always defaulting to White. Manual PGN paste / ?pgn= links have no
   // reviewingSide to pass here, but still get oriented via the knownUsername render-phase
   // fallback above (matches whiteName/blackName against a known chess-username/URL param).
-  const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black') => {
+  // note: which game "Analyze last game" picked, shown for as long as that game is loaded.
+  const [loadNote, setLoadNote] = useState<string | null>(null)
+  const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black', note?: string) => {
     const loaded = loadPgn(newPgn)
     setSidebarView('setup')
     if (!loaded) return // the game on the board stays, and so does its analysis
     clearAnalysis()
+    setLoadNote(note ?? null)
     if (reviewingSide) {
       setOrientation(reviewingSide)
       setDetectedSide(reviewingSide)
@@ -755,13 +758,13 @@ function App() {
   const [linkLoading, setLinkLoading] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
   const linkRequestRef = useRef(0)
-  const handleLoadInput = useCallback((text: string, reviewingSide?: 'white' | 'black') => {
+  const handleLoadInput = useCallback((text: string, reviewingSide?: 'white' | 'black', note?: string) => {
     const request = ++linkRequestRef.current
     setLinkError(null)
     const shared = parseSharedGame(text)
     if (!shared) {
       setLinkLoading(false)
-      handleLoadPgn(text, reviewingSide)
+      handleLoadPgn(text, reviewingSide, note)
       return
     }
     setLinkLoading(true)
@@ -1316,6 +1319,7 @@ function App() {
               puzzleCount={puzzleList.length}
               onStartPuzzles={handleStartPuzzles}
               winner={winner}
+              note={loadNote}
               phoneMenu={<PhoneMenu actions={phoneMenu} placement="down" />}
             />
           ) : sidebarView === 'review' && hasReview ? (
@@ -1376,6 +1380,7 @@ function App() {
                 onLoad={handleLoadInput}
                 watchLoads={watchLoads}
                 error={linkError ?? error}
+                note={loadNote}
                 loading={linkLoading}
                 initialUsername={initialUsername}
                 autoFetch={autoFetch}

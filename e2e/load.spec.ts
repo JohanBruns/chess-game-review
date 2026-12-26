@@ -129,3 +129,22 @@ test('"Analyze last game" does not replace a game loaded while it was looking', 
   await expect(startReview(page)).toBeVisible()
   await expect(page.getByText('OppOne')).toHaveCount(0)
 })
+
+test('"Analyze last game" names the game, also when its analysis is cached', async ({ page }) => {
+  await mockArchive(page, 'Hikaru', 'OppOne', '111111111')
+  await page.goto('/')
+  await page.getByLabel('chess.com username').fill('hikaru')
+  const note = page.getByText(/^Loaded vs\. OppOne, .+chess\.com can take a few minutes to list it\.$/)
+  // The second round takes the analysis from the cache, so the summary is there at once.
+  for (let round = 0; round < 2; round++) {
+    await page.getByRole('button', { name: 'Analyze last game' }).click()
+    await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+    await expect(note).toBeVisible()
+    await page.getByRole('button', { name: 'Load another game' }).click()
+  }
+
+  // Another game doesn't keep it.
+  await pastePgn(page, mate)
+  await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+  await expect(note).toHaveCount(0)
+})

@@ -7,11 +7,15 @@ import { containsGame, fetchRecentGames, RecentGamesError, type ChessComGame } f
 interface GamePickerProps {
   // side is the color `username` played in the selected game, when known (chess.com game
   // selection) — lets the caller orient the board with the reviewed player at the bottom.
-  onLoad: (pgn: string, side?: 'white' | 'black') => void
+  // note names the game that was picked for the user ("Analyze last game"); see `note` below.
+  onLoad: (pgn: string, side?: 'white' | 'black', note?: string) => void
   // Call before looking up a game to load: the returned check is false once another game was
   // loaded meanwhile, by whatever way.
   watchLoads: () => () => boolean
   error: string | null
+  // The note the game on the board was loaded with. The parent keeps it: a cached analysis opens
+  // the summary, which replaces this picker, right away.
+  note: string | null
   // A chess.com game link is being resolved to a PGN (see App's handleLoadInput).
   loading?: boolean
   initialUsername?: string | null
@@ -59,7 +63,7 @@ function formatDateTime(ts: number): string {
 // navigator.clipboard is undefined outside secure contexts (e.g. the dev server over the LAN).
 const canReadClipboard = typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
 
-export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername, autoFetch, renderPrimary }: GamePickerProps) {
+export function GamePicker({ onLoad, watchLoads, error, note, loading, initialUsername, autoFetch, renderPrimary }: GamePickerProps) {
   const [username, setUsername] = useState<string>(
     () => readStorage(USERNAME_KEY) ?? '',
   )
@@ -68,7 +72,6 @@ export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername
   const [showDropdown, setShowDropdown] = useState(false)
   const [showManual, setShowManual] = useState(false)
   const [fetchError, setFetchError] = useState<string | null>(null)
-  const [lastGameNote, setLastGameNote] = useState<string | null>(null)
 
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -102,7 +105,6 @@ export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername
     const isCurrent = startRequest()
     setIsLoading(true)
     setFetchError(null)
-    setLastGameNote(null)
     setShowDropdown(false)
     try {
       const result = await fetchRecentGames(playerName)
@@ -122,11 +124,10 @@ export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername
 
   // Every load goes through here so an error from an earlier attempt can't sit above a game that
   // loaded fine.
-  const load = (pgn: string, side?: 'white' | 'black') => {
+  const load = (pgn: string, side?: 'white' | 'black', note?: string) => {
     setFetchError(null)
-    setLastGameNote(null)
     setShowDropdown(false)
-    onLoad(pgn, side)
+    onLoad(pgn, side, note)
   }
 
   const handleSelectGame = (game: ChessComGame) => {
@@ -140,7 +141,6 @@ export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername
     const isWanted = () => isCurrent() && nothingLoaded()
     setIsLoading(true)
     setFetchError(null)
-    setLastGameNote(null)
     setShowDropdown(false)
     try {
       const [latest] = await fetchRecentGames(playerName)
@@ -149,12 +149,13 @@ export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername
         setFetchError(NO_GAMES)
         return false
       }
-      handleSelectGame(latest)
       // The archive can lag behind a game that just ended, so this may be the one before it —
       // name the game rather than let that pass unnoticed.
       const isWhite = latest.white.username.toLowerCase() === playerName.toLowerCase()
       const opponent = isWhite ? latest.black : latest.white
-      setLastGameNote(
+      load(
+        latest.pgn,
+        isWhite ? 'white' : 'black',
         `Loaded vs. ${opponent.username}, ${formatDateTime(latest.end_time)}. Just finished a game? chess.com can take a few minutes to list it.`,
       )
       return true
@@ -168,7 +169,6 @@ export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername
 
   const handlePaste = async () => {
     setFetchError(null)
-    setLastGameNote(null)
     setShowDropdown(false)
     let text: string
     try {
@@ -294,12 +294,12 @@ export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername
         <span className="text-white/72 text-xs">Loading game from chess.com…</span>
       ) : displayError ? (
         <span className="text-cc-red text-xs">{displayError}</span>
-      ) : lastGameNote && (
-        <span className="text-white/72 text-xs">{lastGameNote}</span>
+      ) : note && (
+        <span className="text-white/72 text-xs">{note}</span>
       )}
 
       {/* ── Manual PGN fallback ── */}
-      {showManual && <PgnInput onLoad={load} error={null} />}
+      {showManual && <PgnInput onLoad={pgn => load(pgn)} error={null} />}
     </div>
   )
 }

@@ -45,6 +45,8 @@ interface SummaryViewProps {
   onStartPuzzles: () => void
   // The game's winner (PGN Result header) — chess.com frames the winner's avatar in green.
   winner: 'white' | 'black' | null
+  // Which game "Analyze last game" picked (GamePicker's note), if that's how it was loaded.
+  note: string | null
   // Phones: the gear menu in the header's right slot (the summary has the screen to itself there,
   // without the footer that otherwise holds it).
   phoneMenu?: React.ReactNode
@@ -95,6 +97,7 @@ export function SummaryView({
   puzzleCount,
   onStartPuzzles,
   winner,
+  note,
   phoneMenu,
 }: SummaryViewProps) {
   // Collapsed by default, like chess.com (checked live 2026-11-08): only the rows that tell the
@@ -136,6 +139,7 @@ export function SummaryView({
           <div className="mb-4">
             <CoachSpeech align="bottom">{summaryHeadline(whiteSummary, blackSummary)}</CoachSpeech>
           </div>
+          {note && <p className="mb-4 text-white/72 text-xs">{note}</p>}
 
           <div>
             <LazyEvalGraph
