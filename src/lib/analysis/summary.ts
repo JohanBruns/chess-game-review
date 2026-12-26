@@ -1,6 +1,7 @@
 import type { MoveAnalysis, MoveClass } from './classify'
 import { playerAccuracy, phaseAccuracy } from './classify'
 import { estimateGameRating } from './gameRating'
+import { isWhiteMove } from './side'
 
 const ALL_CLASSES: MoveClass[] = [
   'Book', 'Brilliant', 'Great', 'Best', 'Excellent', 'Good',
@@ -13,7 +14,7 @@ export function classificationCounts(
 ): Record<MoveClass, number> {
   const counts = Object.fromEntries(ALL_CLASSES.map(c => [c, 0])) as Record<MoveClass, number>
   const isPlayerMove = (a: MoveAnalysis) =>
-    player === 'white' ? a.moveIndex % 2 === 0 : a.moveIndex % 2 !== 0
+    isWhiteMove(a.moveIndex, a.color) === (player === 'white')
   for (const a of analyses) {
     if (isPlayerMove(a)) counts[a.classification]++
   }

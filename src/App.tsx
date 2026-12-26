@@ -27,8 +27,10 @@ import type { HeadlineParts } from './lib/analysis/review'
 import { detectThemes, type ThemeHighlight } from './lib/analysis/tactics'
 import { buildCommentary } from './lib/analysis/commentary'
 import { explainLine } from './lib/analysis/explain'
+import { moveNumber } from './lib/analysis/moveDisplay'
 import { attemptMove, isBestMove } from './lib/analysis/retry'
 import { extractPuzzles } from './lib/analysis/puzzles'
+import { isWhiteMove } from './lib/analysis/side'
 import { OpeningBadge } from './components/OpeningBadge'
 import { EvalBar, EvalBarHorizontal } from './components/EvalBar'
 import { ReviewCoach, ReviewView } from './components/ReviewView'
@@ -177,13 +179,12 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   // reviewAs filters which side's ⚡ retry markers show in the move list — 'both' (default)
-  // shows every key moment, 'white'/'black' only that side's (moveIndex parity: even = White,
-  // matching classify.ts's playerAccuracy split).
+  // shows every key moment, 'white'/'black' only that side's.
   const visibleKeyMoments = useMemo(() => {
     if (settings.reviewAs === 'both') return keyMoments
     const wantWhite = settings.reviewAs === 'white'
-    return new Set([...keyMoments].filter(idx => (idx % 2 === 0) === wantWhite))
-  }, [keyMoments, settings.reviewAs])
+    return new Set([...keyMoments].filter(idx => isWhiteMove(idx, moves[idx]?.color) === wantWhite))
+  }, [keyMoments, moves, settings.reviewAs])
 
   const whiteSummary = useMemo(
     () => buildGameSummary(moveAnalyses ?? [], 'white', blackElo),
@@ -1151,7 +1152,7 @@ function App() {
     <PlayerBar
       name={(side === 'white' ? whiteName : blackName) ?? (side === 'white' ? 'White' : 'Black')}
       elo={side === 'white' ? whiteElo : blackElo}
-      clockSeconds={isLoaded ? remainingClockSeconds(clocks, currentPly, side, timeControl) : null}
+      clockSeconds={isLoaded ? remainingClockSeconds(clocks, currentPly, side, timeControl, moves[0]?.color === 'b' ? 'black' : 'white') : null}
       side={side}
       active={sideToMove === side}
       fen={boardView.fen}
@@ -1314,7 +1315,7 @@ function App() {
               sideToMove={puzzles.current ? (puzzles.current.fenBefore.split(' ')[1] as 'w' | 'b') : null}
               classification={puzzles.current?.classification ?? null}
               playedSan={puzzles.current?.playedSan ?? null}
-              moveNumber={puzzles.current ? Math.floor(puzzles.current.moveIndex / 2) + 1 : null}
+              moveNumber={puzzles.current ? moveNumber({ before: puzzles.current.fenBefore }) : null}
               attempt={puzzles.attempt}
               revealed={puzzles.revealed}
               bestSan={puzzles.current?.bestSan ?? null}
@@ -1329,6 +1330,7 @@ function App() {
               blackName={blackName ?? 'Black'}
               whiteSummary={whiteSummary}
               blackSummary={blackSummary}
+              moves={moves}
               evalResults={evalResults}
               moveAnalyses={moveAnalyses}
               currentPly={currentPly}
@@ -1376,6 +1378,7 @@ function App() {
               }
               graph={
                 <LazyEvalGraph
+                  moves={moves}
                   evalResults={evalResults}
                   currentPly={currentPly}
                   onSelectPly={goToPly}

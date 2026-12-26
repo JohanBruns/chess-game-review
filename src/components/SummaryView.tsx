@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Move } from 'chess.js'
 import type { GameSummary, PhaseGrade } from '../lib/analysis/summary'
 import type { MoveClass } from '../lib/analysis/classify'
 import { CLASS_ICON, CLASS_DISPLAY_ORDER } from '../lib/analysis/classIcons'
@@ -31,6 +32,7 @@ interface SummaryViewProps {
   blackName: string
   whiteSummary: GameSummary
   blackSummary: GameSummary
+  moves: Move[]
   evalResults: (EvalResult | null)[]
   moveAnalyses: MoveAnalysis[] | null
   currentPly: number
@@ -88,6 +90,7 @@ export function SummaryView({
   blackName,
   whiteSummary,
   blackSummary,
+  moves,
   evalResults,
   moveAnalyses,
   currentPly,
@@ -143,6 +146,7 @@ export function SummaryView({
 
           <div>
             <LazyEvalGraph
+              moves={moves}
               evalResults={evalResults}
               currentPly={currentPly}
               onSelectPly={onSelectPly}

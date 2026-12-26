@@ -190,3 +190,16 @@ test.describe('a reload brings back the pasted game', () => {
     }
   })
 })
+
+test('a game that starts with Black to move is reviewed for the right side', async ({ page }) => {
+  await page.goto(`/?pgn=${encodeURIComponent(
+    '[White "Anna"]\n[Black "Ben"]\n[SetUp "1"]\n' +
+    '[FEN "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"]\n\n' +
+    '2... Qh4 3. Nxh4 a6 4. Nf3 a5 5. Nxe5 a4 *')}`)
+  await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+  // The tally row: White's count, then Black's.
+  await expect(page.getByText('Blunder', { exact: true }).locator('..')).toHaveText(/^Blunder0[1-9]$/)
+  await startReview(page).click()
+  await expect(page.getByText(/^2(\.|…)$/).filter({ visible: true })).toBeVisible()
+  await expect(page.getByText(/^1\.$/).filter({ visible: true })).toHaveCount(0)
+})
