@@ -129,6 +129,7 @@ function App() {
     analysisProgress,
     error: engineError,
     evaluate,
+    cancelEvaluate,
     analyzeGame,
     clearAnalysis,
     refinePosition,
@@ -716,8 +717,9 @@ function App() {
     setTrialFen(null)
     setAttemptResult(null)
     setReviewSub('idle')
+    cancelEvaluate()
     playout.start(currentFen)
-  }, [playout, currentFen])
+  }, [playout, currentFen, cancelEvaluate])
   const handleStartPuzzles = useCallback(() => {
     setRetryMoveIndex(null)
     setTrialFen(null)

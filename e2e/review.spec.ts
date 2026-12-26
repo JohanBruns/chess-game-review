@@ -1,0 +1,68 @@
+/// <reference lib="dom" />
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+
+// The guided review's desktop sidebar (Explain, Practice, Play); phones have their own bar.
+test.skip(({ isMobile }) => isMobile, 'desktop sidebar')
+
+const openReview = async (page: Page, game: string, move: number) => {
+  const pgn = readFileSync(`qa/games/${game}.pgn`, 'utf8')
+  await page.goto(`/?pgn=${encodeURIComponent(pgn)}&move=${move}`)
+  await expect(page.getByRole('button', { name: 'Explain' })).toBeVisible({ timeout: 45_000 })
+}
+
+test('clicking quickly through the Explain line keeps the engine and the review alive', async ({ page }) => {
+  let finishedSearches = 0
+  page.on('console', msg => { if (msg.text().includes('[SF] bestmove')) finishedSearches++ })
+  await openReview(page, 'sonderzuege-remis', 3)
+
+  await page.getByRole('button', { name: 'Explain' }).click()
+  const nextInLine = page.getByRole('button', { name: 'Next move in line' })
+  for (let i = 0; i < 3; i++) await nextInLine.click({ delay: 50 })
+
+  // The replaced search ends, then the one for the position on the board.
+  await expect.poll(() => finishedSearches, { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
+  await page.getByRole('button', { name: 'Got it!' }).click()
+  await expect(page.getByRole('button', { name: 'Explain' })).toBeVisible()
+  await expect(page).toHaveURL(/move=3$/)
+})
+
+test('Practice right after Explain: the engine answers', async ({ page }) => {
+  await openReview(page, 'sonderzuege-remis', 3)
+  // Deep: Explain's search is still running when the practice move is played.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('combobox').filter({ hasText: 'Deep' }).selectOption('Deep')
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Explain' }).click()
+  await page.getByRole('button', { name: 'Practice' }).click()
+  await page.locator('[data-square="f6"]').click()
+  await page.locator('[data-square="d5"]').click()
+
+  await expect(page.getByText('2 moves')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText(/^Your move/)).toBeVisible()
+})
+
+test('a crashed engine is replaced: Explain works again after a new analysis', async ({ page }) => {
+  // The interactive engine is the only worker that searches three lines.
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (this: Worker, message: unknown) {
+      if (String(message).includes('MultiPV value 3')) Object.assign(window, { interactiveEngine: this })
+      post.call(this, message)
+    }
+  })
+  await openReview(page, 'sonderzuege-remis', 3)
+  await page.evaluate(() => {
+    const engine = (window as unknown as { interactiveEngine: Worker }).interactiveEngine
+    engine.terminate()
+    engine.dispatchEvent(new ErrorEvent('error', { message: 'unreachable' }))
+  })
+  await expect(page.getByText('Engine error: unreachable')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Analyze Game' }).click()
+  await page.getByRole('button', { name: 'Start Review' }).click({ timeout: 45_000 })
+  const search = page.waitForEvent('console', { predicate: m => m.text().includes('[SF] bestmove'), timeout: 10_000 })
+  await page.getByRole('button', { name: 'Explain' }).click()
+  await search
+})
