@@ -92,7 +92,7 @@ const CANDIDATE_ARROW_COLOR = '#4f9fe8'
 // The reply that punishes a Mistake/Blunder — chess.com draws it in light blue next to the green
 // best-move arrow (checked live 2026-11-08, 28.Kc2? …Qxe1).
 const REFUTATION_ARROW_COLOR = '#5fb0ea'
-// How often "Next" auto-advances while settings.autoplay is on, in the guided Review chapter.
+// How often "Next" auto-advances while autoplay runs, in the guided Review chapter.
 const AUTOPLAY_INTERVAL_MS = 1500
 // The longest ?… the address bar gets. Servers refuse longer addresses on a reload (from about
 // 14 KB); a PGN that doesn't fit is kept in the history entry instead.
@@ -134,6 +134,7 @@ function App() {
     analysisProgress,
     error: engineError,
     evaluate,
+    cancelEvaluate,
     analyzeGame,
     clearAnalysis,
     refinePosition,
@@ -163,6 +164,7 @@ function App() {
     [openings, fens],
   )
   const openingPly = openingResult?.fenPly ?? 0
+  const opening = openingResult?.opening ?? null
 
   const moveAnalyses = useMemo(() => {
     if (evalResults.length === 0 || !openings) return null
@@ -230,10 +232,17 @@ function App() {
   const [pinnedHighlight, setPinnedHighlight] = useState<ThemeHighlight | null>(null)
   const [orientation, setOrientation] = useState<'white' | 'black'>('white')
   const handleFlip = useCallback(() => setOrientation(o => (o === 'white' ? 'black' : 'white')), [])
-  const handleToggleAutoplay = useCallback(
-    () => updateSettings({ autoplay: !settings.autoplay }),
-    [updateSettings, settings.autoplay],
-  )
+  // Autoplay: settings.autoplay makes every review start playing by itself. The Play button and the
+  // end of the game only override it (null = follow the setting) until the next review or game, or
+  // until the setting itself is changed.
+  const [autoplayOverride, setAutoplayOverride] = useState<boolean | null>(null)
+  const [prevAutoplaySetting, setPrevAutoplaySetting] = useState(settings.autoplay)
+  if (prevAutoplaySetting !== settings.autoplay) {
+    setPrevAutoplaySetting(settings.autoplay)
+    setAutoplayOverride(null)
+  }
+  const autoplay = canGoNext && (autoplayOverride ?? settings.autoplay)
+  const handleToggleAutoplay = useCallback(() => setAutoplayOverride(!autoplay), [autoplay])
   // PlayerBar placement: opponent above the board, the oriented (self) side below — flips
   // together with the board itself.
   const bottomSide = orientation
@@ -308,6 +317,8 @@ function App() {
   const [prevPly, setPrevPly] = useState(currentPly)
   if (prevPly !== currentPly) {
     setPrevPly(currentPly)
+    // Autoplay is over at the last move — going back from there must not start it again.
+    if (!canGoNext) setAutoplayOverride(false)
     setReviewSub('idle')
     setExplainStep(0)
     // A different move is now selected — its themes differ, so drop any hovered/pinned highlight.
@@ -348,6 +359,9 @@ function App() {
     setRetryMoveIndex(moveIndex)
     setTrialFen(null)
     setAttemptResult(null)
+    // The retry owns the board. Retrying the next move keeps the ply, so the reset on a ply
+    // change doesn't end a running explain/best preview.
+    setReviewSub('idle')
     goToPly(moveIndex)
   }, [goToPly])
 
@@ -632,6 +646,7 @@ function App() {
     setSidebarView('setup')
     if (!loaded) return // the game on the board stays, and so does its analysis
     clearAnalysis()
+    setAutoplayOverride(null)
     setLoadNote(note ?? null)
     if (reviewingSide) {
       setOrientation(reviewingSide)
@@ -695,6 +710,7 @@ function App() {
   }, [])
   const handleStartReview = useCallback(() => {
     if (moves.length > 0) goToPly(1)
+    setAutoplayOverride(null)
     openChapter('review')
   }, [goToPly, moves.length, openChapter])
   // Leaving the review chapter drops any best/explain preview so the summary board shows the
@@ -727,8 +743,9 @@ function App() {
     setTrialFen(null)
     setAttemptResult(null)
     setReviewSub('idle')
+    cancelEvaluate()
     playout.start(currentFen)
-  }, [playout, currentFen])
+  }, [playout, currentFen, cancelEvaluate])
   const handleStartPuzzles = useCallback(() => {
     setRetryMoveIndex(null)
     setTrialFen(null)
@@ -745,18 +762,20 @@ function App() {
     [currentPuzzle],
   )
 
-  // Autoplay (settings.autoplay): steps "Next" on a timer while idling in the guided Review
+  // Autoplay (see autoplayOverride): steps "Next" on a timer while idling in the guided Review
   // chapter. Re-armed on every currentPly change (auto or manual), which both keeps a steady
   // cadence and means a manual nav click pushes the next auto-step back a full interval instead
   // of firing immediately after it.
   useEffect(() => {
-    if (!settings.autoplay || sidebarView !== 'review' || reviewSub !== 'idle' || !canGoNext) return
+    if (!autoplay || sidebarView !== 'review' || reviewSub !== 'idle') return
     // Practice / puzzle modes own the board (same guard as the keyboard nav below) — without
     // this, autoplay keeps stepping the review ply behind a running practice game.
     if (playout.active || puzzles.active) return
+    // A retry waits for the user's move; stepping on would end it.
+    if (retryMoveIndex !== null) return
     const id = setTimeout(() => goToNext(), AUTOPLAY_INTERVAL_MS)
     return () => clearTimeout(id)
-  }, [settings.autoplay, sidebarView, reviewSub, canGoNext, goToNext, currentPly, playout.active, puzzles.active])
+  }, [autoplay, sidebarView, reviewSub, goToNext, currentPly, playout.active, puzzles.active, retryMoveIndex])
 
   // chess.com game links — the chess.com app's "Share" text (?share=… from the iOS Shortcut,
   // see docs/iphone.md) or a link pasted into the manual field — resolve to a PGN
@@ -1265,6 +1284,7 @@ function App() {
                   canNext: explaining ? explainStep < lineSteps.length - 1 : canGoNext,
                 } : undefined}
               />
+              {inReview && <OpeningBadge opening={opening} className="px-4 pt-2 text-center" />}
             </div>
           )}
         </div>
@@ -1341,6 +1361,7 @@ function App() {
               onStartPuzzles={handleStartPuzzles}
               winner={winner}
               note={loadNote}
+              opening={opening}
               phoneMenu={<PhoneMenu actions={phoneMenu} placement="down" />}
             />
           ) : sidebarView === 'review' && hasReview ? (
@@ -1350,6 +1371,7 @@ function App() {
               coachEnabled={settings.coachEnabled}
               canBest={canBest}
               canExplain={canExplain}
+              inRetry={inRetry}
               canNext={canGoNext}
               lineSans={lineSteps.map(s => s.san)}
               lineStep={explainStep}
@@ -1364,6 +1386,7 @@ function App() {
               puzzleCount={puzzleList.length}
               onStartPuzzles={handleStartPuzzles}
               onNextGame={() => openChapter('setup')}
+              opening={<OpeningBadge opening={opening} className="pt-2" />}
               moveList={
                 <MoveList
                   moves={moves}
@@ -1426,7 +1449,7 @@ function App() {
                   />
                 )}
               />
-              <OpeningBadge opening={openingResult?.opening ?? null} />
+              <OpeningBadge opening={opening} />
               <MoveList
                 moves={moves}
                 currentPly={currentPly}
@@ -1453,7 +1476,7 @@ function App() {
               canGoPrev={canGoPrev}
               canGoNext={canGoNext}
               isLoaded={isLoaded}
-              autoplay={settings.autoplay}
+              autoplay={autoplay}
               onToggleAutoplay={handleToggleAutoplay}
               takeover={takeover}
             >

@@ -118,7 +118,9 @@ export function deriveBoardView(input: BoardViewInput): BoardView {
     view.evalResult = input.evalBefore ?? input.liveEval
   } else if (!retry && review.sub === 'explain' && step) {
     view.fen = step.fen
-    view.classification = 'Book'
+    // The line is the engine's best play. When it starts with the move that was played, that
+    // move keeps its own class, as in the move list.
+    view.classification = step.fen === input.currentFen ? input.classification : 'Best'
     view.lastMoveFrom = step.from
     view.lastMoveTo = step.to
     view.arrow = undefined
