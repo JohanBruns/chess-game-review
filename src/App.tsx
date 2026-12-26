@@ -772,6 +772,10 @@ function App() {
       else setLinkError('Could not load this chess.com game.')
     })
   }, [handleLoadPgn])
+  const watchLoads = useCallback(() => {
+    const request = linkRequestRef.current
+    return () => request === linkRequestRef.current
+  }, [])
 
   const [initialUsername, setInitialUsername] = useState<string | null>(null)
   const [autoFetch, setAutoFetch] = useState(false)
@@ -1370,6 +1374,7 @@ function App() {
               />
               <GamePicker
                 onLoad={handleLoadInput}
+                watchLoads={watchLoads}
                 error={linkError ?? error}
                 loading={linkLoading}
                 initialUsername={initialUsername}

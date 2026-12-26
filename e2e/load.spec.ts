@@ -114,3 +114,18 @@ test.describe('the game list belongs to the name in the field', () => {
     await expect(entries(page)).toContainText('vs. Ganon')
   })
 })
+
+test('"Analyze last game" does not replace a game loaded while it was looking', async ({ page }) => {
+  let release = () => {}
+  await mockArchive(page, 'Hikaru', 'OppOne', '111111111', new Promise<void>(resolve => { release = resolve }))
+  await page.goto('/')
+  await page.getByLabel('chess.com username').fill('hikaru')
+  await page.getByRole('button', { name: 'Analyze last game' }).click()
+  await pastePgn(page, mate)
+  await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+  release()
+  // Nothing to wait for: the late game must not show.
+  await page.waitForTimeout(500)
+  await expect(startReview(page)).toBeVisible()
+  await expect(page.getByText('OppOne')).toHaveCount(0)
+})

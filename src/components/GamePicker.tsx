@@ -8,6 +8,9 @@ interface GamePickerProps {
   // side is the color `username` played in the selected game, when known (chess.com game
   // selection) — lets the caller orient the board with the reviewed player at the bottom.
   onLoad: (pgn: string, side?: 'white' | 'black') => void
+  // Call before looking up a game to load: the returned check is false once another game was
+  // loaded meanwhile, by whatever way.
+  watchLoads: () => () => boolean
   error: string | null
   // A chess.com game link is being resolved to a PGN (see App's handleLoadInput).
   loading?: boolean
@@ -56,7 +59,7 @@ function formatDateTime(ts: number): string {
 // navigator.clipboard is undefined outside secure contexts (e.g. the dev server over the LAN).
 const canReadClipboard = typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
 
-export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch, renderPrimary }: GamePickerProps) {
+export function GamePicker({ onLoad, watchLoads, error, loading, initialUsername, autoFetch, renderPrimary }: GamePickerProps) {
   const [username, setUsername] = useState<string>(
     () => readStorage(USERNAME_KEY) ?? '',
   )
@@ -133,13 +136,15 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
 
   const handleLastGame = async () => {
     const isCurrent = startRequest()
+    const nothingLoaded = watchLoads()
+    const isWanted = () => isCurrent() && nothingLoaded()
     setIsLoading(true)
     setFetchError(null)
     setLastGameNote(null)
     setShowDropdown(false)
     try {
       const [latest] = await fetchRecentGames(playerName)
-      if (!isCurrent()) return false
+      if (!isWanted()) return false
       if (!latest) {
         setFetchError(NO_GAMES)
         return false
@@ -154,7 +159,7 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
       )
       return true
     } catch (e) {
-      if (isCurrent()) setFetchError(fetchErrorText(e))
+      if (isWanted()) setFetchError(fetchErrorText(e))
       return false
     } finally {
       if (isCurrent()) setIsLoading(false)
