@@ -62,17 +62,18 @@ export function useGame() {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
   }, [])
 
-  const loadPgn = useCallback((pgn: string) => {
+  // Returns whether a game was loaded; if not, the previous one stays and `error` says why.
+  const loadPgn = useCallback((pgn: string): boolean => {
     if (!pgn.trim()) {
       setGame((prev) => ({ ...prev, error: 'No PGN entered.' }))
-      return
+      return false
     }
     try {
       const chess = readPgn(pgn)
       const moves = chess.history({ verbose: true }) as Move[]
       if (moves.length === 0) {
         setGame((prev) => ({ ...prev, error: 'Invalid PGN: no moves found.' }))
-        return
+        return false
       }
       const fens = [moves[0].before, ...moves.map((m) => m.after)]
       const headers = chess.header()
@@ -96,8 +97,10 @@ export function useGame() {
         rafRef.current = null
       }
       setCurrentPly(0)
+      return true
     } catch (e) {
       setGame((prev) => ({ ...prev, error: describeLoadError(pgn, e) }))
+      return false
     }
   }, [])
 

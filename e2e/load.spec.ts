@@ -15,6 +15,8 @@ async function pastePgn(page: Page, text: string) {
   await page.getByRole('button', { name: 'Load', exact: true }).click()
 }
 
+const startReview = (page: Page) => page.getByRole('button', { name: 'Start Review' })
+
 test('input that is no game gets a readable message', async ({ page }) => {
   await page.goto('/?game=abc')
   await expect(page.getByText('This is not a PGN or a chess.com game link.')).toBeVisible()
@@ -26,4 +28,16 @@ test('input that is no game gets a readable message', async ({ page }) => {
   // ...and the message goes once a game loads.
   await pastePgn(page, mate)
   await expect(page.getByText('This link does not')).toBeHidden()
+})
+
+test('invalid input keeps the loaded game and its analysis', async ({ page }) => {
+  await page.goto(`/?pgn=${encodeURIComponent(mate)}`)
+  await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+  await page.getByRole('button', { name: 'Load another game' }).click()
+  await pastePgn(page, 'hello')
+  await expect(page.getByText('This is not a PGN')).toBeVisible()
+
+  await expect(page.getByRole('button', { name: 'Analyze Game' })).toBeHidden()
+  await page.getByRole('button', { name: 'Back to Game Review' }).click()
+  await expect(startReview(page)).toBeVisible()
 })

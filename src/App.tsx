@@ -622,9 +622,10 @@ function App() {
   // reviewingSide to pass here, but still get oriented via the knownUsername render-phase
   // fallback above (matches whiteName/blackName against a known chess-username/URL param).
   const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black') => {
-    clearAnalysis()
-    loadPgn(newPgn)
+    const loaded = loadPgn(newPgn)
     setSidebarView('setup')
+    if (!loaded) return // the game on the board stays, and so does its analysis
+    clearAnalysis()
     if (reviewingSide) {
       setOrientation(reviewingSide)
       setDetectedSide(reviewingSide)
