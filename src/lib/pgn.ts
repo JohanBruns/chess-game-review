@@ -1,22 +1,40 @@
 import { Chess } from 'chess.js'
 import { looksLikePgn } from './chesscom'
 
-// What a PGN may hold besides tags and moves: {comments} and ; comments to the end of the line.
-// The tag alternative comes first so their characters inside a [Tag "value"] are left alone.
-const TAG_OR_COMMENT_RE = /(\[\s*\w+\s*"[^"\r\n]*"\s*\])|\{[^}]*\}|;[^\r\n]*/g
+// What a PGN may hold besides tags and moves: {comments}, ; comments to the end of the line and
+// escaped lines starting with %. The tag alternative comes first so their characters inside a
+// [Tag "value"] are left alone.
+const TAG_OR_COMMENT_RE = /(\[\s*\w+\s*"(?:\\.|[^"\\\r\n])*"\s*\])|\{[^}]*\}|;[^\r\n]*|^%[^\r\n]*/gm
+// chess.js ends a tag value at the first quote, even an escaped \" one. Stands in for it (a
+// private-use character) while chess.js parses.
+const QUOTE_STAND_IN = '\uE000'
 
 // Loads a pasted PGN into chess.js, leniently. chess.com PGNs carry [%clk ...] / [%eval ...]
 // annotations inside brace comments, which chess.js 1.x cannot parse, so comments go first.
 // Line breaks have to stay until then: they are what ends a ; comment.
 export function readPgn(pgn: string): Chess {
   const chess = new Chess()
-  const cleaned = pgn
+  chess.loadPgn(withoutComments(pgn))
+  for (const [name, value] of Object.entries(chess.getHeaders())) {
+    if (value.includes(QUOTE_STAND_IN)) chess.setHeader(name, value.replaceAll(QUOTE_STAND_IN, '"'))
+  }
+  return chess
+}
+
+function withoutComments(pgn: string): string {
+  return pgn
     .trim()
-    .replace(TAG_OR_COMMENT_RE, (_match, tag?: string) => tag ?? ' ')
+    .replace(TAG_OR_COMMENT_RE, (_match, tag?: string) =>
+      tag?.replace(/\\(["\\])/g, (_escape, char: string) => (char === '"' ? QUOTE_STAND_IN : char)) ?? ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  chess.loadPgn(cleaned)
-  return chess
+}
+
+// Whether another game starts after the first one: tags after moves, or moves after a result.
+function hasSeveralGames(pgn: string): boolean {
+  const body = withoutComments(pgn).replace(/\[\s*\w+\s*"[^"]*"\s*\]/g, '[]')
+  return /(?:\d\s*\.|1-0|0-1|1\/2-1\/2|\*)[^[\]]*\[\]/.test(body) ||
+    /(?:1-0|0-1|1\/2-1\/2|\*)\s+\d+\s*\./.test(body)
 }
 
 const FEN_RE = /^([pnbrqk1-8]+\/){7}[pnbrqk1-8]+(\s|$)/i
@@ -26,6 +44,7 @@ const FEN_RE = /^([pnbrqk1-8]+\/){7}[pnbrqk1-8]+(\s|$)/i
 export function describeLoadError(input: string, error: unknown): string {
   const text = input.trim()
   if (looksLikePgn(text)) {
+    if (hasSeveralGames(text)) return 'This PGN contains several games. Only one game can be loaded at a time.'
     const move = String(error).match(/Invalid move in PGN: (\S+)/)?.[1]
     return move
       ? `This PGN contains a move that is not possible: ${move}`
