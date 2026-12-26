@@ -152,3 +152,24 @@ test('Play is disabled at the last move, like Next', async ({ page }) => {
   await expect(page).toHaveURL(/move=7$/)
   await expect(playButton(page)).toBeDisabled()
 })
+
+for (const { mode, open, close, move, retried } of [
+  { mode: 'Explain', open: 'Explain', close: 'Got it!', move: 17, retried: 'b5' }, // 9...b5
+  { mode: 'Best', open: 'Best move', close: 'Resume', move: 11, retried: 'f6' }, // 6...Nf6
+]) {
+  test(`${mode} ends when a retry starts and stays disabled meanwhile`, async ({ page }) => {
+    await openReview(page, 'opernpartie', move)
+    await page.getByRole('button', { name: open }).click()
+    await expect(page.getByRole('button', { name: close })).toBeVisible()
+
+    // The ⚡ next to the following move: same position, so the ply doesn't change.
+    await page.getByRole('button', { name: new RegExp(`^\\W*${retried}$`) }).locator('..')
+      .getByTitle('Try this move yourself').click()
+    await expect(page.getByRole('button', { name: 'Exit Retry' })).toBeVisible()
+    await expect(page.getByRole('button', { name: close })).toBeHidden()
+    await expect(page.getByRole('button', { name: open })).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Exit Retry' }).click()
+    await expect(page.getByRole('button', { name: open })).toBeEnabled()
+  })
+}

@@ -355,6 +355,9 @@ function App() {
     setRetryMoveIndex(moveIndex)
     setTrialFen(null)
     setAttemptResult(null)
+    // The retry owns the board. Retrying the next move keeps the ply, so the reset on a ply
+    // change doesn't end a running explain/best preview.
+    setReviewSub('idle')
     goToPly(moveIndex)
   }, [goToPly])
 
@@ -1338,6 +1341,7 @@ function App() {
               coachEnabled={settings.coachEnabled}
               canBest={canBest}
               canExplain={canExplain}
+              inRetry={inRetry}
               canNext={canGoNext}
               lineSans={lineSteps.map(s => s.san)}
               lineStep={explainStep}
