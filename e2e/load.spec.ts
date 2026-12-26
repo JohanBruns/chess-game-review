@@ -15,6 +15,25 @@ async function pastePgn(page: Page, text: string) {
   await page.getByRole('button', { name: 'Load', exact: true }).click()
 }
 
+// Answers the archives of `player` with one won game against `opponent`, shaped like chess.com's.
+// `hold` keeps the answer back until it resolves.
+async function mockArchive(page: Page, player: string, opponent: string, id: string, hold?: Promise<void>) {
+  const url = `https://www.chess.com/game/live/${id}`
+  const game = {
+    url,
+    pgn: `[White "${player}"]\n[Black "${opponent}"]\n[Result "1-0"]\n[Link "${url}"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0`,
+    time_class: 'blitz',
+    white: { username: player, result: 'win', rating: 3300 },
+    black: { username: opponent, result: 'checkmated', rating: 3000 },
+    end_time: 1_798_000_000,
+  }
+  await page.route(new RegExp(`api\\.chess\\.com/pub/player/${player}/games/`, 'i'), async route => {
+    await hold
+    const thisMonth = route.request().url().endsWith(`/${String(new Date().getMonth() + 1).padStart(2, '0')}`)
+    await route.fulfill({ json: { games: thisMonth ? [game] : [] } })
+  })
+}
+
 const startReview = (page: Page) => page.getByRole('button', { name: 'Start Review' })
 
 test('input that is no game gets a readable message', async ({ page }) => {
@@ -55,4 +74,43 @@ test('a failed game list says why', async ({ page }) => {
     await page.getByRole('button', { name: button }).click()
     await expect(page.getByText('chess.com has no player named “nobody”.')).toBeVisible()
   }
+})
+
+test.describe('the game list belongs to the name in the field', () => {
+  const nameField = (page: Page) => page.getByLabel('chess.com username')
+  const entries = (page: Page) => page.getByRole('button', { name: /^vs\. / })
+
+  test('with a space after the name', async ({ page }) => {
+    await mockArchive(page, 'Hikaru', 'OppOne', '111111111')
+    await page.goto('/')
+    await nameField(page).fill('hikaru ')
+    await nameField(page).press('Enter')
+    await expect(entries(page)).toHaveText(/vs\. OppOne\(3000\)\s*W/)
+  })
+
+  test('after typing another name', async ({ page }) => {
+    await mockArchive(page, 'Hikaru', 'OppOne', '111111111')
+    await page.goto('/')
+    await nameField(page).fill('hikaru')
+    await nameField(page).press('Enter')
+    await expect(entries(page)).toHaveCount(1)
+    await nameField(page).fill('zelda')
+    await expect(entries(page)).toHaveCount(0)
+  })
+
+  test('when a slow answer for the previous name comes last', async ({ page }) => {
+    let release = () => {}
+    await mockArchive(page, 'Hikaru', 'OppOne', '111111111', new Promise<void>(resolve => { release = resolve }))
+    await mockArchive(page, 'Zelda', 'Ganon', '222222222')
+    await page.goto('/')
+    await nameField(page).fill('hikaru')
+    await nameField(page).press('Enter')
+    await nameField(page).fill('zelda')
+    await nameField(page).press('Enter')
+    await expect(entries(page)).toContainText('vs. Ganon')
+    release()
+    // Nothing to wait for: the late answer must not show.
+    await page.waitForTimeout(500)
+    await expect(entries(page)).toContainText('vs. Ganon')
+  })
 })

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { PgnInput } from './PgnInput'
 import { readStorage, writeStorage, USERNAME_KEY } from '../lib/storage'
+import { useLatestRequest } from '../hooks/useLatestRequest'
 import { containsGame, fetchRecentGames, RecentGamesError, type ChessComGame } from '../lib/chesscom'
 
 interface GamePickerProps {
@@ -78,19 +79,31 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
 
+  // Phone keyboards like to add a space after the name.
+  const playerName = username.trim()
+  const startRequest = useLatestRequest()
+
   const handleUsernameChange = (val: string) => {
     setUsername(val)
     writeStorage(USERNAME_KEY, val)
+    if (val.trim() === playerName) return
+    // The list, shown or still on its way, belongs to the previous name.
+    startRequest()
+    setIsLoading(false)
+    setGames([])
+    setShowDropdown(false)
   }
 
   const handleFetch = useCallback(async () => {
-    if (!username.trim()) return
+    if (!playerName) return
+    const isCurrent = startRequest()
     setIsLoading(true)
     setFetchError(null)
     setLastGameNote(null)
     setShowDropdown(false)
     try {
-      const result = await fetchRecentGames(username.trim())
+      const result = await fetchRecentGames(playerName)
+      if (!isCurrent()) return
       if (result.length === 0) {
         setFetchError(NO_GAMES)
       } else {
@@ -98,11 +111,11 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
         setShowDropdown(true)
       }
     } catch (e) {
-      setFetchError(fetchErrorText(e))
+      if (isCurrent()) setFetchError(fetchErrorText(e))
     } finally {
-      setIsLoading(false)
+      if (isCurrent()) setIsLoading(false)
     }
-  }, [username])
+  }, [playerName, startRequest])
 
   // Every load goes through here so an error from an earlier attempt can't sit above a game that
   // loaded fine.
@@ -114,17 +127,19 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
   }
 
   const handleSelectGame = (game: ChessComGame) => {
-    const isWhite = game.white.username.toLowerCase() === username.trim().toLowerCase()
+    const isWhite = game.white.username.toLowerCase() === playerName.toLowerCase()
     load(game.pgn, isWhite ? 'white' : 'black')
   }
 
   const handleLastGame = async () => {
+    const isCurrent = startRequest()
     setIsLoading(true)
     setFetchError(null)
     setLastGameNote(null)
     setShowDropdown(false)
     try {
-      const [latest] = await fetchRecentGames(username.trim())
+      const [latest] = await fetchRecentGames(playerName)
+      if (!isCurrent()) return false
       if (!latest) {
         setFetchError(NO_GAMES)
         return false
@@ -132,17 +147,17 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
       handleSelectGame(latest)
       // The archive can lag behind a game that just ended, so this may be the one before it —
       // name the game rather than let that pass unnoticed.
-      const isWhite = latest.white.username.toLowerCase() === username.trim().toLowerCase()
+      const isWhite = latest.white.username.toLowerCase() === playerName.toLowerCase()
       const opponent = isWhite ? latest.black : latest.white
       setLastGameNote(
         `Loaded vs. ${opponent.username}, ${formatDateTime(latest.end_time)}. Just finished a game? chess.com can take a few minutes to list it.`,
       )
       return true
     } catch (e) {
-      setFetchError(fetchErrorText(e))
+      if (isCurrent()) setFetchError(fetchErrorText(e))
       return false
     } finally {
-      setIsLoading(false)
+      if (isCurrent()) setIsLoading(false)
     }
   }
 
@@ -175,11 +190,11 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
 
   const autoFetchedRef = useRef(false)
   useEffect(() => {
-    if (autoFetch && !autoFetchedRef.current && username.trim()) {
+    if (autoFetch && !autoFetchedRef.current && playerName) {
       autoFetchedRef.current = true
       handleFetch()
     }
-  }, [autoFetch, username, handleFetch])
+  }, [autoFetch, playerName, handleFetch])
 
   const displayError = fetchError ?? error
   const busy = isLoading || !!loading
@@ -189,7 +204,7 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
   // last: it's typed once and then saved.
   return (
     <div ref={containerRef} className="relative shrink-0 flex flex-col gap-2 p-4 pb-3">
-      {renderPrimary({ load: handleLastGame, available: !!username.trim() && !busy })}
+      {renderPrimary({ load: handleLastGame, available: !!playerName && !busy })}
       <div className="relative">
         <div className="flex gap-2">
           {canReadClipboard && (
@@ -203,7 +218,7 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
           )}
           <button
             className="cc-btn-secondary flex-1 h-10 rounded-[5px] text-sm font-semibold disabled:opacity-40 whitespace-nowrap"
-            disabled={!username.trim() || busy}
+            disabled={!playerName || busy}
             onClick={handleFetch}
           >
             {isLoading ? 'Loading…' : 'Recent Games ▾'}
@@ -223,9 +238,9 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
         {showDropdown && games.length > 0 && (
           <div className="absolute top-full mt-1 left-0 right-0 z-50 bg-[#262421] rounded-[5px] border border-white/10 shadow-xl max-h-80 overflow-y-auto">
             {games.map(game => {
-              const isWhite = game.white.username.toLowerCase() === username.toLowerCase()
+              const isWhite = game.white.username.toLowerCase() === playerName.toLowerCase()
               const opponent = isWhite ? game.black : game.white
-              const result = getResult(game, username)
+              const result = getResult(game, playerName)
               const resultCls =
                 result === 'W' ? 'bg-cc-green text-white' :
                 result === 'L' ? 'bg-cc-red text-white'    :
