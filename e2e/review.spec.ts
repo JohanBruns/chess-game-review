@@ -66,3 +66,42 @@ test('a crashed engine is replaced: Explain works again after a new analysis', a
   await page.getByRole('button', { name: 'Explain' }).click()
   await search
 })
+
+const playButton = (page: Page) => page.getByRole('button', { name: 'Autoplay', exact: true })
+const pauseButton = (page: Page) => page.getByRole('button', { name: 'Pause autoplay' })
+
+test('autoplay stops at the end of the game and stays off', async ({ page }) => {
+  await openReview(page, 'kurz-matt', 5)
+  await playButton(page).click()
+  await expect(page).toHaveURL(/move=7$/)
+  await expect(playButton(page)).toBeVisible()
+
+  await page.keyboard.press('Home')
+  await expect(page).not.toHaveURL(/move=/)
+  await page.waitForTimeout(2500) // longer than one autoplay step
+  await expect(page).not.toHaveURL(/move=/)
+})
+
+test('the Play button only counts for the running game, not as a setting', async ({ page }) => {
+  await openReview(page, 'kurz-matt', 1)
+  await playButton(page).click()
+  await expect(pauseButton(page)).toBeVisible()
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('gr.settings') ?? '{}').autoplay)
+  expect(saved).toBe(false)
+
+  await page.reload()
+  await expect(playButton(page)).toBeVisible({ timeout: 45_000 })
+})
+
+test('the Autoplay setting starts every review, also after the button paused one', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gr.settings', JSON.stringify({ autoplay: true })))
+  await openReview(page, 'kurz-matt', 1)
+  await expect(page).toHaveURL(/move=2$/)
+  await pauseButton(page).click()
+  await expect(playButton(page)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Back to summary' }).click()
+  await page.getByRole('button', { name: 'Start Review' }).click()
+  await expect(pauseButton(page)).toBeVisible()
+  await expect(page).toHaveURL(/move=2$/)
+})

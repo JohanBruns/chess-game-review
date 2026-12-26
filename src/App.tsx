@@ -90,7 +90,7 @@ const CANDIDATE_ARROW_COLOR = '#4f9fe8'
 // The reply that punishes a Mistake/Blunder — chess.com draws it in light blue next to the green
 // best-move arrow (checked live 2026-11-08, 28.Kc2? …Qxe1).
 const REFUTATION_ARROW_COLOR = '#5fb0ea'
-// How often "Next" auto-advances while settings.autoplay is on, in the guided Review chapter.
+// How often "Next" auto-advances while autoplay runs, in the guided Review chapter.
 const AUTOPLAY_INTERVAL_MS = 1500
 
 function App() {
@@ -227,9 +227,19 @@ function App() {
   const [pinnedHighlight, setPinnedHighlight] = useState<ThemeHighlight | null>(null)
   const [orientation, setOrientation] = useState<'white' | 'black'>('white')
   const handleFlip = useCallback(() => setOrientation(o => (o === 'white' ? 'black' : 'white')), [])
+  // Autoplay: settings.autoplay makes every review start playing by itself. The Play button and the
+  // end of the game only override it (null = follow the setting) until the next review or game, or
+  // until the setting itself is changed.
+  const [autoplayOverride, setAutoplayOverride] = useState<boolean | null>(null)
+  const [prevAutoplaySetting, setPrevAutoplaySetting] = useState(settings.autoplay)
+  if (prevAutoplaySetting !== settings.autoplay) {
+    setPrevAutoplaySetting(settings.autoplay)
+    setAutoplayOverride(null)
+  }
+  const autoplay = canGoNext && (autoplayOverride ?? settings.autoplay)
   const handleToggleAutoplay = useCallback(
-    () => updateSettings({ autoplay: !settings.autoplay }),
-    [updateSettings, settings.autoplay],
+    () => setAutoplayOverride(!autoplay && canGoNext),
+    [autoplay, canGoNext],
   )
   // PlayerBar placement: opponent above the board, the oriented (self) side below — flips
   // together with the board itself.
@@ -305,6 +315,8 @@ function App() {
   const [prevPly, setPrevPly] = useState(currentPly)
   if (prevPly !== currentPly) {
     setPrevPly(currentPly)
+    // Autoplay is over at the last move — going back from there must not start it again.
+    if (!canGoNext) setAutoplayOverride(false)
     setReviewSub('idle')
     setExplainStep(0)
     // A different move is now selected — its themes differ, so drop any hovered/pinned highlight.
@@ -624,6 +636,7 @@ function App() {
   // fallback above (matches whiteName/blackName against a known chess-username/URL param).
   const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black') => {
     clearAnalysis()
+    setAutoplayOverride(null)
     loadPgn(newPgn)
     setSidebarView('setup')
     if (reviewingSide) {
@@ -688,6 +701,7 @@ function App() {
   }, [])
   const handleStartReview = useCallback(() => {
     if (moves.length > 0) goToPly(1)
+    setAutoplayOverride(null)
     openChapter('review')
   }, [goToPly, moves.length, openChapter])
   // Leaving the review chapter drops any best/explain preview so the summary board shows the
@@ -736,18 +750,18 @@ function App() {
     [currentPuzzle],
   )
 
-  // Autoplay (settings.autoplay): steps "Next" on a timer while idling in the guided Review
+  // Autoplay (see autoplayOverride): steps "Next" on a timer while idling in the guided Review
   // chapter. Re-armed on every currentPly change (auto or manual), which both keeps a steady
   // cadence and means a manual nav click pushes the next auto-step back a full interval instead
   // of firing immediately after it.
   useEffect(() => {
-    if (!settings.autoplay || sidebarView !== 'review' || reviewSub !== 'idle' || !canGoNext) return
+    if (!autoplay || sidebarView !== 'review' || reviewSub !== 'idle') return
     // Practice / puzzle modes own the board (same guard as the keyboard nav below) — without
     // this, autoplay keeps stepping the review ply behind a running practice game.
     if (playout.active || puzzles.active) return
     const id = setTimeout(() => goToNext(), AUTOPLAY_INTERVAL_MS)
     return () => clearTimeout(id)
-  }, [settings.autoplay, sidebarView, reviewSub, canGoNext, goToNext, currentPly, playout.active, puzzles.active])
+  }, [autoplay, sidebarView, reviewSub, goToNext, currentPly, playout.active, puzzles.active])
 
   // chess.com game links — the chess.com app's "Share" text (?share=… from the iOS Shortcut,
   // see docs/iphone.md) or a link pasted into the manual field — resolve to a PGN
@@ -1422,7 +1436,7 @@ function App() {
               canGoPrev={canGoPrev}
               canGoNext={canGoNext}
               isLoaded={isLoaded}
-              autoplay={settings.autoplay}
+              autoplay={autoplay}
               onToggleAutoplay={handleToggleAutoplay}
               takeover={takeover}
             >
