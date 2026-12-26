@@ -349,6 +349,8 @@ export function useEngine() {
   // Practice takes over from the explained line: end its search and drop its eval, which would
   // otherwise show for the practice position. A refinement belongs to the review and goes on.
   const cancelEvaluate = useCallback(() => {
+    playRequestRef.current?.(null) // a reply to a practice game that has been left
+    playRequestRef.current = null
     const refining = refineIndexRef.current !== null
     if (!refining) queueRef.current?.cancel()
     setState(prev => ({ ...prev, isEvaluating: refining, result: null }))

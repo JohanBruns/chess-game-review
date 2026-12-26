@@ -105,3 +105,29 @@ test('the Autoplay setting starts every review, also after the button paused one
   await expect(pauseButton(page)).toBeVisible()
   await expect(page).toHaveURL(/move=2$/)
 })
+
+test('engine lines keep coming after leaving Practice before the engine answered', async ({ page }) => {
+  let finishedSearches = 0
+  page.on('console', msg => { if (msg.text().includes('[SF] bestmove')) finishedSearches++ })
+  await page.addInitScript(() => localStorage.setItem('gr.settings', JSON.stringify({ showEngineLines: true })))
+  await openReview(page, 'sonderzuege-remis', 3)
+  await expect.poll(() => finishedSearches, { timeout: 15_000 }).toBeGreaterThanOrEqual(1)
+
+  await page.getByRole('button', { name: 'Practice' }).click()
+  await page.locator('[data-square="f6"]').click()
+  await page.locator('[data-square="d5"]').click()
+  // Out, in and out again within the engine's 0.5 s of thinking.
+  await page.evaluate(async () => {
+    for (const label of ['Exit Practice', 'Practice', 'Exit Practice']) {
+      const button = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === label)
+      button!.click()
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+  })
+  await page.waitForTimeout(1500) // let searches that are still running end
+
+  const before = finishedSearches
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/move=4$/)
+  await expect.poll(() => finishedSearches, { timeout: 10_000 }).toBeGreaterThan(before)
+})
