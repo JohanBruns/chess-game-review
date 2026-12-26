@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { Chess, type Move } from 'chess.js'
+import type { Move } from 'chess.js'
 import { parseClocks, parseTimeControl, moveTimes as computeMoveTimes, type TimeControl } from '../lib/analysis/clocks'
+import { readPgn } from '../lib/pgn'
 
 const DEFAULT_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -66,12 +67,8 @@ export function useGame() {
       setGame((prev) => ({ ...prev, error: 'No PGN entered.' }))
       return
     }
-    const chess = new Chess()
     try {
-      // chess.com PGNs contain [%clk ...] / [%eval ...] annotations inside
-      // brace comments which chess.js 1.x cannot parse — strip them first.
-      const cleaned = pgn.replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim()
-      chess.loadPgn(cleaned)
+      const chess = readPgn(pgn)
       const moves = chess.history({ verbose: true }) as Move[]
       if (moves.length === 0) {
         setGame((prev) => ({ ...prev, error: 'Invalid PGN: no moves found.' }))
