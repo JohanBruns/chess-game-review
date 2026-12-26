@@ -238,10 +238,7 @@ function App() {
     setAutoplayOverride(null)
   }
   const autoplay = canGoNext && (autoplayOverride ?? settings.autoplay)
-  const handleToggleAutoplay = useCallback(
-    () => setAutoplayOverride(!autoplay && canGoNext),
-    [autoplay, canGoNext],
-  )
+  const handleToggleAutoplay = useCallback(() => setAutoplayOverride(!autoplay), [autoplay])
   // PlayerBar placement: opponent above the board, the oriented (self) side below — flips
   // together with the board itself.
   const bottomSide = orientation

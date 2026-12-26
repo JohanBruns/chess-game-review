@@ -55,7 +55,7 @@ export function NavControls({
         <button
           className={BTN}
           onClick={onToggleAutoplay}
-          disabled={!isLoaded || takeover}
+          disabled={!isLoaded || !canGoNext || takeover}
           title={autoplay ? 'Pause autoplay' : 'Autoplay'}
           aria-pressed={autoplay}
         >

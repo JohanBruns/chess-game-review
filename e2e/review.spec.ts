@@ -144,3 +144,11 @@ test('autoplay waits while a move is retried', async ({ page }) => {
   await expect(page).toHaveURL(/move=6$/)
   await expect(exitRetry).toBeVisible()
 })
+
+test('Play is disabled at the last move, like Next', async ({ page }) => {
+  await openReview(page, 'kurz-matt', 6)
+  await expect(playButton(page)).toBeEnabled()
+  await page.keyboard.press('End')
+  await expect(page).toHaveURL(/move=7$/)
+  await expect(playButton(page)).toBeDisabled()
+})
