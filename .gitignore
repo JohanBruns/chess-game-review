@@ -32,3 +32,8 @@ milestone4.md
 TODO.md
 todolist.md
 stretch-goal-extension.md
+
+# QA runs (/bughunt) and Playwright output
+qa/runs/
+test-results/
+playwright-report/
