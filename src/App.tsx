@@ -159,6 +159,7 @@ function App() {
     [openings, fens],
   )
   const openingPly = openingResult?.fenPly ?? 0
+  const opening = openingResult?.opening ?? null
 
   const moveAnalyses = useMemo(() => {
     if (evalResults.length === 0 || !openings) return null
@@ -1253,6 +1254,7 @@ function App() {
                   canNext: explaining ? explainStep < lineSteps.length - 1 : canGoNext,
                 } : undefined}
               />
+              {inReview && <OpeningBadge opening={opening} className="px-4 pt-2 text-center" />}
             </div>
           )}
         </div>
@@ -1327,6 +1329,7 @@ function App() {
               puzzleCount={puzzleList.length}
               onStartPuzzles={handleStartPuzzles}
               winner={winner}
+              opening={opening}
               phoneMenu={<PhoneMenu actions={phoneMenu} placement="down" />}
             />
           ) : sidebarView === 'review' && hasReview ? (
@@ -1350,6 +1353,7 @@ function App() {
               puzzleCount={puzzleList.length}
               onStartPuzzles={handleStartPuzzles}
               onNextGame={() => openChapter('setup')}
+              opening={<OpeningBadge opening={opening} className="pt-2" />}
               moveList={
                 <MoveList
                   moves={moves}
@@ -1409,7 +1413,7 @@ function App() {
                   />
                 )}
               />
-              <OpeningBadge opening={openingResult?.opening ?? null} />
+              <OpeningBadge opening={opening} />
               <MoveList
                 moves={moves}
                 currentPly={currentPly}

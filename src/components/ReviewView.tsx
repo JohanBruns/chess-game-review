@@ -64,6 +64,7 @@ interface ReviewViewProps {
   onNextGame?: () => void
 
   // Existing components, instantiated by App with all their props, dropped into the layout.
+  opening?: ReactNode
   moveList: ReactNode
   graph: ReactNode
   retry?: ReactNode
@@ -204,6 +205,7 @@ export function ReviewView({
   puzzleCount = 0,
   onStartPuzzles,
   onNextGame,
+  opening,
   moveList,
   graph,
   retry,
@@ -325,6 +327,8 @@ export function ReviewView({
             onNextGame={onNextGame}
           />
         )}
+
+        {opening}
 
         {moveList}
 
