@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import type { Move } from 'chess.js'
 import { parseClocks, parseTimeControl, moveTimes as computeMoveTimes, type TimeControl } from '../lib/analysis/clocks'
-import { readPgn } from '../lib/pgn'
+import { describeLoadError, readPgn } from '../lib/pgn'
 
 const DEFAULT_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -97,7 +97,7 @@ export function useGame() {
       }
       setCurrentPly(0)
     } catch (e) {
-      setGame((prev) => ({ ...prev, error: String(e) }))
+      setGame((prev) => ({ ...prev, error: describeLoadError(pgn, e) }))
     }
   }, [])
 

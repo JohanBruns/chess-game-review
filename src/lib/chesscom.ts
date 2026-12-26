@@ -17,7 +17,7 @@ const GAME_LINK_RE = /chess\.com\/(?:[a-z]{2}\/)?(?:analysis\/)?game\/(?:(live|d
 // "<user> <gegen|vs.|contre|…> <user> - https://…": usernames are 3–25 of [A-Za-z0-9_-].
 const PLAYERS_RE = /([\w-]{3,25})\s+\S+\s+([\w-]{3,25})\s+-\s+https?:\/\//
 
-function looksLikePgn(trimmed: string): boolean {
+export function looksLikePgn(trimmed: string): boolean {
   return /^\[\w+\s+"/.test(trimmed) || /\b1\.\s*[a-hNBRQKO]/.test(trimmed)
 }
 
