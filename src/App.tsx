@@ -760,9 +760,11 @@ function App() {
     // Practice / puzzle modes own the board (same guard as the keyboard nav below) — without
     // this, autoplay keeps stepping the review ply behind a running practice game.
     if (playout.active || puzzles.active) return
+    // A retry waits for the user's move; stepping on would end it.
+    if (retryMoveIndex !== null) return
     const id = setTimeout(() => goToNext(), AUTOPLAY_INTERVAL_MS)
     return () => clearTimeout(id)
-  }, [autoplay, sidebarView, reviewSub, goToNext, currentPly, playout.active, puzzles.active])
+  }, [autoplay, sidebarView, reviewSub, goToNext, currentPly, playout.active, puzzles.active, retryMoveIndex])
 
   // chess.com game links — the chess.com app's "Share" text (?share=… from the iOS Shortcut,
   // see docs/iphone.md) or a link pasted into the manual field — resolve to a PGN

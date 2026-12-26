@@ -131,3 +131,16 @@ test('engine lines keep coming after leaving Practice before the engine answered
   await expect(page).toHaveURL(/move=4$/)
   await expect.poll(() => finishedSearches, { timeout: 10_000 }).toBeGreaterThan(before)
 })
+
+test('autoplay waits while a move is retried', async ({ page }) => {
+  await openReview(page, 'kurz-matt', 1)
+  await playButton(page).click()
+  await page.getByTitle('Try this move yourself').last().click() // the mating move
+  await expect(page).toHaveURL(/move=6$/)
+  const exitRetry = page.getByRole('button', { name: /exit retry/i }).first()
+  await expect(exitRetry).toBeVisible()
+
+  await page.waitForTimeout(2500) // longer than one autoplay step
+  await expect(page).toHaveURL(/move=6$/)
+  await expect(exitRetry).toBeVisible()
+})
