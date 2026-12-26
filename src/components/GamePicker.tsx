@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { PgnInput } from './PgnInput'
 import { readStorage, writeStorage, USERNAME_KEY } from '../lib/storage'
-import { containsGame, fetchRecentGames, type ChessComGame } from '../lib/chesscom'
+import { containsGame, fetchRecentGames, RecentGamesError, type ChessComGame } from '../lib/chesscom'
 
 interface GamePickerProps {
   // side is the color `username` played in the selected game, when known (chess.com game
@@ -15,6 +15,12 @@ interface GamePickerProps {
   // The main action, drawn above the loading controls. Gets the "newest game" load, whose result
   // says whether a game was loaded.
   renderPrimary: (lastGame: { load: () => Promise<boolean>; available: boolean }) => React.ReactNode
+}
+
+const NO_GAMES = 'No games found for this month or last month.'
+
+function fetchErrorText(e: unknown): string {
+  return e instanceof RecentGamesError ? e.message : 'Failed to load games.'
 }
 
 const TIME_ICON: Record<string, string> = {
@@ -86,13 +92,13 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
     try {
       const result = await fetchRecentGames(username.trim())
       if (result.length === 0) {
-        setFetchError('No games found.')
+        setFetchError(NO_GAMES)
       } else {
         setGames(result)
         setShowDropdown(true)
       }
-    } catch {
-      setFetchError('Failed to load games.')
+    } catch (e) {
+      setFetchError(fetchErrorText(e))
     } finally {
       setIsLoading(false)
     }
@@ -120,7 +126,7 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
     try {
       const [latest] = await fetchRecentGames(username.trim())
       if (!latest) {
-        setFetchError('No games found.')
+        setFetchError(NO_GAMES)
         return false
       }
       handleSelectGame(latest)
@@ -132,8 +138,8 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
         `Loaded vs. ${opponent.username}, ${formatDateTime(latest.end_time)}. Just finished a game? chess.com can take a few minutes to list it.`,
       )
       return true
-    } catch {
-      setFetchError('Failed to load games.')
+    } catch (e) {
+      setFetchError(fetchErrorText(e))
       return false
     } finally {
       setIsLoading(false)

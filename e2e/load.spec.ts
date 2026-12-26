@@ -41,3 +41,18 @@ test('invalid input keeps the loaded game and its analysis', async ({ page }) =>
   await page.getByRole('button', { name: 'Back to Game Review' }).click()
   await expect(startReview(page)).toBeVisible()
 })
+
+test('a failed game list says why', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('chess.com username').fill('nobody')
+  for (const button of ['Recent Games ▾', 'Analyze last game']) {
+    await page.getByRole('button', { name: button }).click()
+    await expect(page.getByText('Could not reach chess.com.')).toBeVisible()
+  }
+
+  await page.route('https://api.chess.com/**', route => route.fulfill({ status: 404, json: { code: 0 } }))
+  for (const button of ['Recent Games ▾', 'Analyze last game']) {
+    await page.getByRole('button', { name: button }).click()
+    await expect(page.getByText('chess.com has no player named “nobody”.')).toBeVisible()
+  }
+})

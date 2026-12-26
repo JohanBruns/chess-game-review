@@ -180,10 +180,14 @@ export interface ChessComGame {
   end_time: number
 }
 
+// Why fetchRecentGames has no answer; the message is meant for the user.
+export class RecentGamesError extends Error {}
+
 // A player's latest games, newest first, from this month's and last month's official archives.
 // A game can take a few minutes to show up here after it ends. `fresh` revalidates with chess.com
 // instead of taking the browser's cached copy — for the automatic newest-game check, which runs
-// exactly when a just-finished game is expected.
+// exactly when a just-finished game is expected. An empty list means the player exists but hasn't
+// played in these months; an unknown name or an unreachable chess.com throws a RecentGamesError.
 export async function fetchRecentGames(username: string, { fresh = false } = {}): Promise<ChessComGame[]> {
   const now = new Date()
   const months = [
@@ -192,17 +196,33 @@ export async function fetchRecentGames(username: string, { fresh = false } = {})
       ? { year: now.getFullYear() - 1, month: 12 }
       : { year: now.getFullYear(), month: now.getMonth() },
   ]
+  const playerUrl = `https://api.chess.com/pub/player/${encodeURIComponent(username)}`
+  // Per month: its games, or null when chess.com has no such archive (404).
   const results = await Promise.allSettled(
-    months.map(({ year, month }) => {
-      const url = `https://api.chess.com/pub/player/${encodeURIComponent(username)}/games/${year}/${String(month).padStart(2, '0')}`
-      return (fresh ? fetch(url, { cache: 'no-cache' }) : fetch(url))
-        .then(r => (r.ok ? r.json() : { games: [] }))
-        .then(j => (j.games ?? []) as ChessComGame[])
+    months.map(async ({ year, month }) => {
+      const url = `${playerUrl}/games/${year}/${String(month).padStart(2, '0')}`
+      const res = await (fresh ? fetch(url, { cache: 'no-cache' }) : fetch(url))
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return ((await res.json()).games ?? []) as ChessComGame[]
     }),
   )
-  return results
-    .filter((r): r is PromiseFulfilledResult<ChessComGame[]> => r.status === 'fulfilled')
-    .flatMap(r => r.value)
+  const answers = results.filter(r => r.status === 'fulfilled').map(r => r.value)
+  const games = answers.flatMap(a => a ?? [])
+  if (games.length === 0) {
+    const unreachable = new RecentGamesError(
+      'Could not reach chess.com. Check your internet connection or try again in a few minutes.',
+    )
+    // One failed month is enough to not know whether there are games.
+    if (answers.length < results.length) throw unreachable
+    // A 404 doesn't say whether the player or just that month is missing; the profile does.
+    if (answers.every(a => a === null)) {
+      const profile = await fetch(playerUrl).catch(() => { throw unreachable })
+      if (profile.status === 404) throw new RecentGamesError(`chess.com has no player named “${username}”.`)
+      if (!profile.ok) throw unreachable
+    }
+  }
+  return games
     .filter(g => typeof g.pgn === 'string' && g.pgn.length > 10)
     .sort((a, b) => b.end_time - a.end_time)
     .slice(0, 20)
