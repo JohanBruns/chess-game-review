@@ -92,6 +92,9 @@ const CANDIDATE_ARROW_COLOR = '#4f9fe8'
 const REFUTATION_ARROW_COLOR = '#5fb0ea'
 // How often "Next" auto-advances while settings.autoplay is on, in the guided Review chapter.
 const AUTOPLAY_INTERVAL_MS = 1500
+// The longest ?… the address bar gets. Servers refuse longer addresses on a reload (from about
+// 14 KB); a PGN that doesn't fit is kept in the history entry instead.
+const MAX_QUERY_LENGTH = 8000
 
 function App() {
   const {
@@ -703,8 +706,11 @@ function App() {
     else setSidebarView('summary')
   }, [])
   const hasReviewRef = useRef(false)
+  const syncAddressRef = useRef(() => {})
   useEffect(() => {
     function handlePopState(e: PopStateEvent) {
+      // The entry gone back to may name a game that has been replaced since.
+      syncAddressRef.current()
       const chapter = (e.state as { chapter?: string } | null)?.chapter
       setReviewSub('idle')
       setExplainStep(0)
@@ -788,7 +794,7 @@ function App() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const pgn = params.get('pgn')
+    const pgn = params.get('pgn') ?? (window.history.state as { pgn?: string } | null)?.pgn
     const game = params.get('game')
     const share = params.get('share')
     const username = params.get('username')
@@ -825,28 +831,41 @@ function App() {
 
   // Keep the address bar on the game and move being looked at, so a reload, a bookmark or a
   // copied address opens the same spot: ?game=<chess.com id> when the PGN names its chess.com
-  // game (dropping the one-off ?share= / ?username= it was loaded through), plus ?move=N. A ?pgn=
-  // stays only while it is still the game on the board. replaceState keeps the chapter history.
-  useEffect(() => {
-    if (!isLoaded) return
+  // game (dropping the one-off ?share= / ?username= it was loaded through), else ?pgn=, plus
+  // ?move=N. replaceState keeps the chapter history. A PGN too long for the address goes into the
+  // history entry, which at least survives a reload.
+  const syncAddress = useCallback(() => {
+    if (!isLoaded || !pgn) return
     const url = new URL(window.location.href)
     const params = url.searchParams
-    if (params.has('pgn') && params.get('pgn') !== pgn) params.delete('pgn')
-    const gameId = params.has('pgn') ? null : chessComGameId(pgn)
-    if (gameId) {
-      params.set('game', gameId)
-      for (const key of ['share', 'username', 'autofetch']) params.delete(key)
-    } else {
-      params.delete('game')
-    }
+    const gameId = params.get('pgn') === pgn ? null : chessComGameId(pgn)
     if (currentPly > 0) params.set('move', String(currentPly))
     else params.delete('move')
+    let longPgn: string | undefined
+    if (gameId) {
+      params.set('game', gameId)
+      for (const key of ['pgn', 'share', 'username', 'autofetch']) params.delete(key)
+    } else {
+      params.delete('game')
+      if (params.get('pgn') !== pgn) {
+        params.set('pgn', pgn)
+        if (params.toString().length > MAX_QUERY_LENGTH) {
+          params.delete('pgn')
+          longPgn = pgn
+        }
+      }
+    }
     const query = params.toString()
     const next = `${url.pathname}${query ? `?${query}` : ''}${url.hash}`
-    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-      window.history.replaceState(window.history.state, '', next)
+    const state = window.history.state as { pgn?: string } | null
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}` || state?.pgn !== longPgn) {
+      window.history.replaceState({ ...state, pgn: longPgn }, '', next)
     }
   }, [isLoaded, pgn, currentPly])
+  useEffect(() => {
+    syncAddressRef.current = syncAddress
+    syncAddress()
+  }, [syncAddress])
 
   // "Open the app and the last game is there" (settings.openNewestGame, lib/newestGame.ts): the
   // saved username's newest chess.com game loads on a cold start and when the app comes back

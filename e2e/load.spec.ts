@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 const mate = readFileSync('qa/games/kurz-matt.pgn', 'utf8')
+const draw = readFileSync('qa/games/sonderzuege-remis.pgn', 'utf8')
 
 // Nothing here may depend on the real chess.com; tests that need an answer add their own route.
 test.beforeEach(async ({ page }) => {
@@ -147,4 +148,45 @@ test('"Analyze last game" names the game, also when its analysis is cached', asy
   await pastePgn(page, mate)
   await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
   await expect(note).toHaveCount(0)
+})
+
+test.describe('a reload brings back the pasted game', () => {
+  test('at the same move', async ({ page }) => {
+    await page.goto('/')
+    await pastePgn(page, mate)
+    await startReview(page).click({ timeout: 45_000 })
+    await expect(page).toHaveURL(/[?&]move=1\b/)
+    await page.keyboard.press('ArrowRight')
+    await expect(page).toHaveURL(/[?&]move=2\b/)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Next', exact: true }).first()).toBeVisible({ timeout: 45_000 })
+    await expect(page).toHaveURL(/[?&]move=2\b/)
+    await page.getByRole('button', { name: 'Back to summary' }).first().click()
+    await expect(page.getByText('Anna', { exact: true }).last()).toBeVisible()
+  })
+
+  test('when its PGN is too long for the address', async ({ page }) => {
+    await page.goto('/')
+    await pastePgn(page, mate.replace('1. e4', `1. e4 {${'long comment '.repeat(2000)}}`))
+    await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+    expect(page.url().length).toBeLessThan(8200)
+    await page.reload()
+    await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+    await expect(page.getByText('Anna', { exact: true }).last()).toBeVisible()
+  })
+
+  test('and not the one before it, also after going back', async ({ page }) => {
+    await page.goto(`/?pgn=${encodeURIComponent(draw)}`)
+    await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+    await page.getByRole('button', { name: 'Load another game' }).click()
+    await pastePgn(page, mate)
+    await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+    for (const step of ['reload', 'back and reload']) {
+      if (step !== 'reload') await page.goBack()
+      await page.reload()
+      await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+      await expect(page.getByText('Anna', { exact: true }).last()).toBeVisible()
+      await expect(page.getByText('Clara', { exact: true })).toHaveCount(0)
+    }
+  })
 })
