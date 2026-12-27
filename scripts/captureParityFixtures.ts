@@ -56,6 +56,14 @@ const GAMES: { id: string; player: string; month: string }[] = [
   { id: '188905362084', player: 'jojo2go', month: '2026/12' },
   // Same, plus chess.com's verdict and eval for every move; read 2026-12-27
   { id: '190986597684', player: 'jojo2go', month: '2026/12' },
+  // chess.com's verdict for every move, read 2026-12-27 (chessComVerdicts.test.ts)
+  { id: '186802407056', player: 'jojo2go', month: '2026/11' },
+  { id: '187087528140', player: 'jojo2go', month: '2026/11' },
+  { id: '187351960754', player: 'jojo2go', month: '2026/11' },
+  { id: '188017195752', player: 'jojo2go', month: '2026/11' },
+  { id: '188329539748', player: 'jojo2go', month: '2026/11' },
+  { id: '189547222114', player: 'jojo2go', month: '2026/12' },
+  { id: '189920089090', player: 'jojo2go', month: '2026/12' },
   // chess.com Help Center example ("How is Game Rating calculated in Game Review?")
   { id: '136213844018', player: 'samcopeland', month: '2025/03' },
 ]

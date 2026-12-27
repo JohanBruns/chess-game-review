@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Chess, type Move } from 'chess.js'
 import type { EvalResult } from '../engine/useEngine'
-import { winPct, classifyMove, isSacrifice, sacrificeSquares, sacrificeRegained, buildMoveAnalyses, moveAccuracy, playerAccuracy, phaseAccuracy, findKeyMoments } from './classify'
+import { winPct, classifyMove, isSacrifice, sacrificeSquares, ignoredThreatSquares, sacrificeRegained, buildMoveAnalyses, moveAccuracy, playerAccuracy, phaseAccuracy, findKeyMoments } from './classify'
 import type { MoveAnalysis } from './classify'
 
 // Minimal helpers — buildMoveAnalyses only reads .san from Move and .cp/.mate/.bestMoveSan from EvalResult
@@ -463,6 +463,11 @@ describe('classifyMove — Great swing branches', () => {
     expect(classifyMove(1, false, undefined, 52, null, null, undefined, 78)).toBe('Great')
   })
 
+  it('blocked: a jump within the search noise around 0.0', () => {
+    expect(classifyMove(0, false, undefined, 49.5, null, null, undefined, 50.1)).toBe('Excellent')
+    expect(classifyMove(0, false, undefined, 46, null, null, undefined, 51)).toBe('Great')
+  })
+
   it('blocked: near-best but no swing (still comfortably winning either way)', () => {
     // winPctBefore=70 doesn't qualify for either swing bracket (<50 or <=55)
     expect(classifyMove(1, false, undefined, 70, null, null, undefined, 71)).not.toBe('Great')
@@ -474,6 +479,45 @@ describe('classifyMove — Great swing branches', () => {
 
   it('blocked: winPctAfterRaw omitted — swing branch does not fire (safe default)', () => {
     expect(classifyMove(1, false, undefined, 40, null, null)).not.toBe('Great')
+  })
+})
+
+describe('ignoredThreatSquares', () => {
+  // 190986597684: 14.Be3 attacks the undefended c5-bishop.
+  const game = '1.e4 e5 2.d4 exd4 3.Qxd4 Nc6 4.Qa4 Bc5 5.Bb5 Nge7 6.Bxc6 Nxc6 7.Qc4 d6 8.Nf3 Be6 ' +
+    '9.Qd3 Qf6 10.O-O O-O 11.Bg5 Qg6 12.Nc3 Ne5 13.Nxe5 dxe5 14.Be3'
+  const reply = (san: string) => {
+    const chess = new Chess()
+    chess.loadPgn(game)
+    chess.move(san)
+    const moves = chess.history({ verbose: true }) as Move[]
+    return { move: moves[moves.length - 1], prev: moves[moves.length - 2] }
+  }
+
+  it('finds the piece a quiet move leaves to a new threat', () => {
+    const { move, prev } = reply('Bh3')
+    expect(sacrificeSquares(move)).toEqual([])
+    expect(ignoredThreatSquares(move, prev)).toEqual(['c5'])
+  })
+
+  it('is empty when the piece is defended, moved or traded', () => {
+    for (const san of ['b6', 'Bd6', 'Bxe3']) {
+      const { move, prev } = reply(san)
+      expect(ignoredThreatSquares(move, prev), san).toEqual([])
+    }
+  })
+
+  it('is empty when the threat is older than the last move', () => {
+    // 15.Kh1 is no new threat: the bishop has been hanging since 14.Be3.
+    const chess = new Chess()
+    chess.loadPgn(`${game} Bh3 15.Kh1`)
+    chess.move('Rfd8')
+    const moves = chess.history({ verbose: true }) as Move[]
+    expect(ignoredThreatSquares(moves[moves.length - 1], moves[moves.length - 2])).toEqual([])
+  })
+
+  it('is empty without a previous move', () => {
+    expect(ignoredThreatSquares(reply('Bh3').move, undefined)).toEqual([])
   })
 })
 
@@ -497,6 +541,29 @@ describe('classifyMove — Miss', () => {
 
   it('winPctPrior omitted (undefined) still fires on the two core conditions', () => {
     expect(classifyMove(35, false, undefined, 85, null, null)).toBe('Miss')
+  })
+
+  // An error right after the opponent's: args are loss, winPctBefore, winPctPrior, winPctAfterRaw.
+  const afterError = (loss: number, before: number, prior: number, after: number, opponentErred = true) =>
+    classifyMove(loss, false, undefined, before, null, null, prior, after, undefined, false, false, opponentErred)
+
+  it('fires: handing back the opponent\'s error from a level or better position', () => {
+    expect(afterError(11, 71, 55, 60)).toBe('Miss')
+    expect(afterError(25, 60, 30, 35)).toBe('Miss')
+  })
+
+  it('blocked: no error by the opponent before', () => {
+    expect(afterError(11, 71, 55, 60, false)).toBe('Mistake')
+  })
+
+  it('blocked: only an Inaccuracy, still worse before the move, or winning all along', () => {
+    expect(afterError(9, 71, 55, 62)).toBe('Inaccuracy')
+    expect(afterError(25, 40, 10, 15)).toBe('Blunder')
+    expect(afterError(15, 95, 90, 80)).toBe('Mistake')
+  })
+
+  it('blocked: the move allows a forced mate', () => {
+    expect(afterError(50, 50, 4, 0)).toBe('Blunder')
   })
 })
 

@@ -104,6 +104,9 @@ export function evalToCp(r: EvalResult): number {
 // Miss thresholds, in winPct-points
 const MISS_WIN_AVAILABLE = 80   // a win was on the board at winPctBefore
 const MISS_RESULT_CEILING = 55  // and the played move let it slip to at/below this
+const MISS_GIFT_LOSS_MIN = 10   // handing back the opponent's error: costs more than an Inaccuracy
+const MISS_GIFT_WINPCT_MIN = 45 // and the position was (about) level or better
+const MATED_WINPCT = 1          // at/below this the opponent has a forced mate
 
 // T7 game-phase thresholds
 const OPENING_MIN_PLIES = 20          // opening phase runs at least to move 10 regardless of book length
@@ -153,8 +156,9 @@ function canCapture(chess: Chess, from: Square, to: Square): boolean {
 }
 
 // The square of the piece this move offers — chess.com's "sacrifice" for Brilliant — or [] when
-// it offers none. Only the moved piece counts: every verified Brilliant offers it, while
-// abandoning another piece's defence (38...Qg5+, 15...Nxd5) never was one. It must be left en
+// it offers none. Only the moved piece counts here: abandoning another piece's defence
+// (38...Qg5+, 15...Nxd5) never was a Brilliant. The one other kind of offer, a threat the mover
+// ignores, is ignoredThreatSquares below. The moved piece must be left en
 // prise (isHanging), and is not a sacrifice when
 //   - it just captured something at least as valuable (a trade), or
 //   - the move takes the heat off another own piece worth at least as much: 19...Rxe6 removes
@@ -185,6 +189,35 @@ export function sacrificeSquares(move: Move): Square[] {
 
 export function isSacrifice(move: Move): boolean {
   return sacrificeSquares(move).length > 0
+}
+
+// The other way to offer a piece: the opponent's last move attacked it, nothing defends it, and
+// the mover plays on elsewhere with a quiet move — 14...Bh3 threatens mate and leaves the
+// c5-bishop to 14.Be3 (190986597684, Brilliant on chess.com). Kept narrow, since most moves that
+// leave something hanging are not Brilliant there:
+//   - the threat is new: 24.Rc1 (189547222114) left a knight that had been lost for moves,
+//   - the piece is undefended: 22.Bd2 (188905362084) left a defended one,
+//   - no capture and no check, which answer the threat by force instead of ignoring it.
+// The caller also requires the engine's best move: 34...Rb6 (188017195752) was only Excellent.
+export function ignoredThreatSquares(move: Move, prevMove: Move | undefined): Square[] {
+  if (!prevMove?.before || !move.color || !move.before || !move.after) return []
+  if (move.captured || move.piece === 'k' || move.piece === 'p') return []
+  try {
+    const after = new Chess(move.after)
+    if (after.isCheck()) return []
+    const before = new Chess(move.before)
+    const beforeThreat = new Chess(prevMove.before)
+    return after.board().flat()
+      .filter(sq => sq != null && sq.color === move.color && sq.square !== move.to && sq.type !== 'k' && sq.type !== 'p')
+      .map(sq => sq!.square)
+      .filter(square =>
+        after.attackers(square, move.color).length === 0 &&
+        isHanging(after, square, true) &&
+        isHanging(before, square, false) &&
+        !isHanging(beforeThreat, square, false))
+  } catch {
+    return []
+  }
 }
 
 // Material balance (pawn units, kings excluded) from `color`'s point of view.
@@ -300,6 +333,10 @@ const REFUTATION_ONLY_MOVE_GAP = 50
 // position.
 const GREAT_ONLY_MOVE_WINPCT_MAX = 85
 
+// Great — "lost -> equal" branch: the minimum win% jump. Without it, search noise around 0.0 made
+// ordinary moves Great: 3...Nc6 (49.5 -> 50.1) in 190986597684, 6.Nf3 and 13.Ng4 in 187351960754.
+const GREAT_SWING_MIN = 5
+
 // No Brilliant when the second-best line still wins by this much (centipawns, mover's view):
 // a sacrifice nobody needed. Mate-scored lines don't count — chess.com still awards 26.Rxf5
 // with several mates on the board. Placed between the verified cases with room for engine
@@ -335,12 +372,13 @@ function judgeMove(
   sacrificeRegained = false,
   opponentBlundered = false,
   isTrivialRecapture = false,
+  ignoresThreat = false,
 ): Verdict {
   const winPctAfter = winPctBefore != null ? winPctBefore - loss : undefined
   const rt = ratingThresholds(playerRating)
 
   // Brilliant (chess.com rules, checked against live Game Reviews 2026-11): a piece sacrifice
-  // (sacrificeSquares) + nearly best + you are NOT lost afterward (winPct >= 50)
+  // (sacrificeSquares, or a threat ignored with the best move) + nearly best + you are NOT lost afterward (winPct >= 50)
   // + the sacrifice is not won straight back (sacrificeRegained, from the engine line)
   // + not a promotion (chess.com never marks one, even when the new queen is given up)
   // + the second-best line is not already winning comfortably (BRILLIANT_WINNING_ANYWAY_CP)
@@ -354,7 +392,7 @@ function judgeMove(
     winPctAfter >= 50 &&
     !sacrificeRegained &&
     !move.promotion &&
-    isSacrifice(move) &&
+    (ignoresThreat || isSacrifice(move)) &&
     !hasCostlierHangingPiece(move)
   // The two Great branches that compare the best move with the second-best line, up to that
   // comparison. The gap between the two can be at most the best line's own win%, so below a
@@ -410,7 +448,8 @@ function judgeMove(
     !isTrivialRecapture &&
     isNearBest && winPctBefore != null && winPctAfterRaw != null &&
     (
-      (winPctBefore < 50 && winPctAfterRaw >= 50) ||    // lost -> equal
+      (winPctBefore < 50 && winPctAfterRaw >= 50 &&     // lost -> equal
+        winPctAfterRaw - winPctBefore >= GREAT_SWING_MIN) ||
       (winPctBefore <= 55 && winPctAfterRaw >= 75)      // equal -> winning
     )
   ) return verdict('Great')
@@ -425,6 +464,16 @@ function judgeMove(
     winPctBefore >= MISS_WIN_AVAILABLE &&
     winPctAfter <= MISS_RESULT_CEILING &&
     (winPctPrior == null || winPctPrior < MISS_WIN_AVAILABLE)
+  ) return verdict('Miss')
+
+  // Miss, the common case on chess.com: the opponent just erred and you hand the gift back — an
+  // error that would otherwise be a Mistake or Blunder, from a position that was at least level.
+  // Letting yourself be mated stays a Blunder. Measured on the games in chessComVerdicts.test.ts.
+  if (
+    opponentBlundered && loss > MISS_GIFT_LOSS_MIN &&
+    winPctBefore != null && winPctBefore >= MISS_GIFT_WINPCT_MIN &&
+    winPctPrior != null && winPctPrior < MISS_WIN_AVAILABLE &&
+    winPctAfterRaw != null && winPctAfterRaw > MATED_WINPCT
   ) return verdict('Miss')
 
   if (loss <= 2) return verdict('Excellent')
@@ -456,7 +505,7 @@ export function buildMoveAnalyses(
 // line of the position before the move — only those get a second-line search. Deliberately a
 // superset of what buildMoveAnalyses will read: the book is ignored (it only ever replaces a
 // class by Book) and so is the one-Brilliant-per-combination rule (the earlier Brilliant may
-// still fall to its own second line). Which plies come out as Mistake/Miss/Blunder does not
+// still fall to its own second line). Which plies come out as one of Mistake/Miss/Blunder does not
 // depend on any second line, so `analyses` is already final in that respect.
 export function probeSecondLine(
   moves: Move[],
@@ -546,7 +595,11 @@ function runAnalyses(
 
     // Does the engine line after the move (evalAfter.pv, opponent first) win the offered
     // material straight back? Then it was a trade, not a sacrifice.
-    const sacSquares = sacrificeSquares(moves[i])
+    const ownOffer = sacrificeSquares(moves[i])
+    const ignoredThreat = ownOffer.length === 0 && isEngineBestMove
+      ? ignoredThreatSquares(moves[i], moves[i - 1])
+      : []
+    const sacSquares = [...ownOffer, ...ignoredThreat]
     const sacrificeIsRegained = sacrificeRegained(moves[i], evalAfter.pv, sacSquares)
 
     // Playing anything but a mate while one was on the board is a Miss for chess.com (27.Qxf7+
@@ -557,7 +610,8 @@ function runAnalyses(
     // Did the opponent just blunder? Drives the Great "refutation" branch. Reads the previous
     // ply's already-computed class (Book/Forced/skipped plies leave it undefined = no blunder).
     const prevClass = classByPly.get(i - 1)
-    const opponentBlundered = prevClass === 'Mistake' || prevClass === 'Blunder'
+    // A Miss is an error like the other two (23...Ne4 is Great right after one).
+    const opponentBlundered = prevClass === 'Mistake' || prevClass === 'Blunder' || prevClass === 'Miss'
 
     // Trivial recapture: this move and the opponent's previous move both capture on the same
     // square (just restoring material) — excluded from Great.
@@ -578,6 +632,7 @@ function runAnalyses(
       sacrificeIsRegained,
       opponentBlundered,
       isTrivialRecapture,
+      ignoredThreat.length > 0,
     )
     if (probe != null && secondLineMatters) probe.add(i)
 
