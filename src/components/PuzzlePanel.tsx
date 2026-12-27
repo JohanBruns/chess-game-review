@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { SidebarHeader } from './SidebarHeader'
 import { IconArrowLeft, IconPuzzle } from './icons'
 import type { MoveClass } from '../lib/analysis/classify'
@@ -47,6 +48,12 @@ export function PuzzlePanel({
   onExit,
 }: PuzzlePanelProps) {
   const isLast = index >= total - 1
+
+  // On a low phone the buttons sit behind the bottom bar, and the feedback above moves them.
+  const buttonsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    buttonsRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [index, attempt, revealed])
 
   return (
     <div className="flex flex-col h-full overflow-hidden animate-chapter-fade-in">
@@ -118,7 +125,7 @@ export function PuzzlePanel({
 
           <div className="flex-1" />
 
-          <div className="shrink-0 flex flex-wrap gap-2 px-4 pb-2">
+          <div ref={buttonsRef} className="shrink-0 flex flex-wrap gap-2 px-4 pb-2 max-md:scroll-mb-[calc(49px+env(safe-area-inset-bottom))]">
             {attempt !== null && !attempt.correct && !revealed && (
               <>
                 <button onClick={onTryAgain} className={SECONDARY_BTN}>Try again</button>
