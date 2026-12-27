@@ -42,6 +42,6 @@ After updating the extension: reload it in `chrome://extensions` **and** reload 
 
 ## Known Limitations
 
-- URL length limit: ~8000 characters. Very long games (500+ moves) may exceed this.
+- URL length limit: ~8000 characters. Long games (from about 80 moves) are sent without their clock times, so the app shows no move times for them. Very long games (from about 350 moves) do not fit at all and are refused with a message; the exact limits depend on the game's header data.
 - chess.com occasionally changes its internal page structure → strategy 1 can break temporarily as a result.
 - Only works for finished games. A game still being played is refused, also when chess.com's answer does not clearly say that it is over.
