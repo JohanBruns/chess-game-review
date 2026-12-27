@@ -571,7 +571,7 @@ function App() {
   // positions whose class depends on it, the second — when the lines panel is open on a
   // position short of three lines, one search over the other moves fills them in. The
   // requested-set guards against re-firing where there is nothing to add (fewer than three
-  // legal moves).
+  // legal moves); a search that another one replaced (Explain, Practice) may be asked for again.
   const refineRequestedRef = useRef<Set<number>>(new Set())
   useEffect(() => {
     refineRequestedRef.current.clear()
@@ -582,7 +582,7 @@ function App() {
     if (!stored || stored.thirdBestMoveSan != null) return
     if (refineRequestedRef.current.has(currentPly)) return
     refineRequestedRef.current.add(currentPly)
-    refinePosition(currentPly, fens[currentPly])
+    refinePosition(currentPly, fens[currentPly], () => refineRequestedRef.current.delete(currentPly))
   }, [settings.showEngineLines, sidebarView, isAnalyzing, isEvaluating, evalResults, currentPly, fens, refinePosition])
 
   // Entering/stepping the explain line also live-evaluates the shown PV position on the
