@@ -20,6 +20,9 @@ export interface CalibrationPoint {
   readOn: string
   white: ChessComSide
   black: ChessComSide
+  // chess.com's class and displayed eval (pawns, White's view) after each ply, where they were
+  // read move by move. 'Tricky' is a chess.com class we don't have.
+  moves?: [cls: MoveClass | 'Tricky', evalAfter: number][]
 }
 
 export const CALIBRATION_POINTS: CalibrationPoint[] = [
@@ -44,6 +47,46 @@ export const CALIBRATION_POINTS: CalibrationPoint[] = [
         Inaccuracy: 1, Mistake: 1, Miss: 0, Blunder: 3,
       },
     },
+  },
+  {
+    // cmujizi (379) vs jojo2go (397), 5 min blitz, White lost on time after 24...R8d2+. The app
+    // showed accuracy 85.6 / 50.0 and Game Rating 1800 / 250 here (old formulas, depth 18).
+    // chess.com's evals of clear advantages run 1.6-2x ours (near equality they agree), so its
+    // classes are stricter there. A steeper win% curve alone is not the fix: on 88 reviewed
+    // games of this player it made the accuracy worse (MAE 3.7 -> 5.2 at twice the slope, the
+    // accuracy curve refitted for both).
+    id: '190986597684',
+    readOn: '2026-12-27',
+    white: {
+      accuracy: 66.0,
+      gameRating: 550,
+      counts: {
+        Brilliant: 0, Great: 1, Book: 3, Best: 8, Excellent: 1, Good: 5,
+        Inaccuracy: 1, Mistake: 4, Miss: 0, Blunder: 1,
+      },
+    },
+    black: {
+      accuracy: 67.6,
+      gameRating: 600,
+      counts: { // plus 1 Tricky
+        Brilliant: 1, Great: 1, Book: 3, Best: 6, Excellent: 4, Good: 3,
+        Inaccuracy: 1, Mistake: 1, Miss: 2, Blunder: 1,
+      },
+    },
+    moves: [
+      ['Book', 0.17], ['Book', 0.17], ['Book', -0.08], ['Book', -0.08],
+      ['Book', -0.08], ['Book', -0.08], ['Excellent', -0.30], ['Excellent', -0.22],
+      ['Mistake', -1.91], ['Miss', -0.40], ['Good', -0.99], ['Good', -0.67],
+      ['Inaccuracy', -1.65], ['Best', -1.65], ['Best', -1.65], ['Inaccuracy', -1.00],
+      ['Good', -1.39], ['Best', -1.39], ['Best', -1.39], ['Tricky', -0.68],
+      ['Blunder', -5.78], ['Miss', -1.41], ['Best', -1.41], ['Good', -0.89],
+      ['Great', -0.89], ['Best', -0.89], ['Mistake', -3.10], ['Brilliant', -3.10],
+      ['Mistake', -6.17], ['Excellent', -5.82], ['Best', -5.82], ['Great', -5.82],
+      ['Best', -5.82], ['Excellent', -5.73], ['Good', -6.62], ['Best', -6.62],
+      ['Best', -6.62], ['Excellent', -6.61], ['Good', -7.89], ['Best', -7.89],
+      ['Good', -9.53], ['Best', -9.53], ['Best', -9.53], ['Blunder', 7.85],
+      ['Best', 7.85], ['Good', 9.09], ['Mistake', 4.95], ['Mistake', 7.96],
+    ],
   },
   {
     // The worked example in chess.com's Help Center article "How is Game Rating calculated in

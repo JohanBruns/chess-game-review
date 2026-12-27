@@ -76,6 +76,94 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
   },
   {
     "accuracy": {
+      "chessCom": 66,
+      "ours": 73.2,
+    },
+    "countsDiff": {
+      "Best": [
+        8,
+        6,
+      ],
+      "Blunder": [
+        1,
+        0,
+      ],
+      "Excellent": [
+        1,
+        7,
+      ],
+      "Good": [
+        5,
+        2,
+      ],
+      "Great": [
+        1,
+        0,
+      ],
+      "Inaccuracy": [
+        1,
+        4,
+      ],
+      "Mistake": [
+        4,
+        2,
+      ],
+    },
+    "game": "190986597684 white",
+    "gameRating": {
+      "chessCom": 550,
+      "modelOnly": 450,
+      "ours": 550,
+    },
+  },
+  {
+    "accuracy": {
+      "chessCom": 67.6,
+      "ours": 74.5,
+    },
+    "countsDiff": {
+      "Best": [
+        6,
+        8,
+      ],
+      "Book": [
+        3,
+        2,
+      ],
+      "Brilliant": [
+        1,
+        0,
+      ],
+      "Excellent": [
+        4,
+        5,
+      ],
+      "Good": [
+        3,
+        5,
+      ],
+      "Inaccuracy": [
+        1,
+        0,
+      ],
+      "Miss": [
+        2,
+        0,
+      ],
+      "Mistake": [
+        1,
+        2,
+      ],
+    },
+    "game": "190986597684 black",
+    "gameRating": {
+      "chessCom": 600,
+      "modelOnly": 500,
+      "ours": 550,
+    },
+  },
+  {
+    "accuracy": {
       "chessCom": 75.7,
       "ours": 75.3,
     },

@@ -7,6 +7,7 @@ import { estimateGameRating } from './gameRating'
 import type { EvalResult } from '../engine/uci'
 import { CALIBRATION_POINTS, MODEL_ONLY_POINTS } from './__fixtures__/gameRatingCalibration'
 import g188905362084 from './__fixtures__/parity/188905362084.json'
+import g190986597684 from './__fixtures__/parity/190986597684.json'
 import g136213844018 from './__fixtures__/parity/136213844018.json'
 
 // Game Rating calibration against real chess.com Game Reviews (see the fixture file). Each
@@ -32,13 +33,14 @@ interface Fixture {
 
 const FIXTURES: Record<string, Fixture> = {
   '188905362084': g188905362084,
+  '190986597684': g190986597684,
   '136213844018': g136213844018,
 }
 
 const BASELINE = {
-  gameRatingMae: 50,
-  accuracyMae: 3.6,
-  modelOnlyGameRatingMae: 25,
+  gameRatingMae: 42,
+  accuracyMae: 4.7, // 3.6 before 190986597684 joined (formulas unchanged)
+  modelOnlyGameRatingMae: 50, // 25 before 190986597684 joined (formulas unchanged)
   forumModelOnlyGameRatingMae: 125,
 }
 
