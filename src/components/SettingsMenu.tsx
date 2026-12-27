@@ -9,11 +9,13 @@ interface SettingsMenuProps {
   onChange: (patch: Partial<ReviewSettings>) => void
 }
 
-const TOGGLES: { key: keyof ReviewSettings; label: string }[] = [
+const HINT = 'block text-xs text-cc-text-dim'
+
+const TOGGLES: { key: keyof ReviewSettings; label: string; hint?: string }[] = [
   { key: 'showBestMoveArrow', label: 'Best move arrow' },
   { key: 'showBoardBadges', label: 'Board badges' },
   { key: 'showThreatArrow', label: 'Threat arrow' },
-  { key: 'showEngineLines', label: 'Engine lines' },
+  { key: 'showEngineLines', label: 'Engine lines', hint: 'Shown in the Analysis view' },
   { key: 'coachEnabled', label: 'Coach' },
   { key: 'soundEnabled', label: 'Sound' },
   { key: 'autoplay', label: 'Autoplay (Review)' },
@@ -58,12 +60,15 @@ export function SettingsMenu({ open, onClose, settings, onChange }: SettingsMenu
 
         <div className="p-4 space-y-4">
           <section className="space-y-1.5">
-            {TOGGLES.map(({ key, label }) => (
+            {TOGGLES.map(({ key, label, hint }) => (
               <label
                 key={key}
                 className="flex items-center justify-between gap-3 px-1 py-2.5 md:py-1 rounded hover:bg-cc-surface/60 cursor-pointer"
               >
-                <span className="text-sm text-cc-text">{label}</span>
+                <span className="text-sm text-cc-text">
+                  {label}
+                  {hint && <span className={HINT}>{hint}</span>}
+                </span>
                 <input
                   type="checkbox"
                   checked={settings[key] as boolean}

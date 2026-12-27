@@ -577,13 +577,13 @@ function App() {
     refineRequestedRef.current.clear()
   }, [fens, isAnalyzing])
   useEffect(() => {
-    if (!settings.showEngineLines || isAnalyzing || isEvaluating) return
+    if (!settings.showEngineLines || sidebarView !== 'setup' || isAnalyzing || isEvaluating) return
     const stored = evalResults[currentPly]
     if (!stored || stored.thirdBestMoveSan != null) return
     if (refineRequestedRef.current.has(currentPly)) return
     refineRequestedRef.current.add(currentPly)
     refinePosition(currentPly, fens[currentPly])
-  }, [settings.showEngineLines, isAnalyzing, isEvaluating, evalResults, currentPly, fens, refinePosition])
+  }, [settings.showEngineLines, sidebarView, isAnalyzing, isEvaluating, evalResults, currentPly, fens, refinePosition])
 
   // Entering/stepping the explain line also live-evaluates the shown PV position on the
   // (otherwise idle) primary worker, so the eval bar tracks what's on the board instead of
