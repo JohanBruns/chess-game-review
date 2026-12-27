@@ -71,7 +71,7 @@ export function EvalGraph({ moves, evalResults, currentPly, onSelectPly, moveAna
     ply,
     cp: r !== null ? clampEval(r) : null,
     label: ply > 0 && moves[ply - 1]
-      ? `${moveNumber(moves[ply - 1])}${moves[ply - 1].color === 'w' ? 'W' : 'S'}`
+      ? `${moveNumber(moves[ply - 1])}${moves[ply - 1].color === 'w' ? 'W' : 'B'}`
       : 'Start',
   }))
 
