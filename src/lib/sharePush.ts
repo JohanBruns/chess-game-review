@@ -56,13 +56,19 @@ function isStandalone(): boolean {
     || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
+// Safari on the iPad calls itself a Mac by default; unlike a real Mac it has a touchscreen.
+function isIos(): boolean {
+  return /iPhone|iPad/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+}
+
 async function currentSubscription(): Promise<PushSubscription | null> {
   const registration = await navigator.serviceWorker.getRegistration()
   return (await registration?.pushManager.getSubscription()) ?? null
 }
 
 export async function readSharePushState(): Promise<SharePushState> {
-  if (/iPhone|iPad/.test(navigator.userAgent) && !isStandalone()) return 'needs-install'
+  if (isIos() && !isStandalone()) return 'needs-install'
   if (!hasPushApis()) return 'unsupported'
   try {
     return readStorage(TOKEN_KEY) && (await currentSubscription()) ? 'on' : 'off'
