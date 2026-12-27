@@ -64,6 +64,10 @@ describe('reviewHeadline', () => {
     expect(reviewHeadline('Rc4', 'Great', true)).toBe('Rc4 is a great move')
   })
 
+  it('calls the only legal move forced, although it is always the engine best too', () => {
+    expect(reviewHeadline('Nxb8', 'Forced', true)).toBe('Nxb8 is forced')
+  })
+
   it('says "is best" when classification itself is Best, even if isEnginesBest is false', () => {
     expect(reviewHeadline('Nf3', 'Best', false)).toBe('Nf3 is best')
   })
