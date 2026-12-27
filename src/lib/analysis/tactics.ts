@@ -12,6 +12,7 @@ export interface ThemeHighlight {
 }
 
 export type ThemeKind =
+  | 'checkmate'
   | 'allowsMate'
   | 'missedMate'
   | 'mateThreat'
@@ -34,7 +35,7 @@ const PIECE_NAME: Record<string, string> = {
 // Highest → lowest coach priority. Mate facts dominate, then material (hanging), then
 // initiative (fork, single attack). detectThemes returns at most the top two.
 const PRIORITY: ThemeKind[] = [
-  'allowsMate', 'missedMate', 'mateThreat', 'missedWin', 'hangingPiece', 'fork', 'attacksHigherValue',
+  'checkmate', 'allowsMate', 'missedMate', 'mateThreat', 'missedWin', 'hangingPiece', 'fork', 'attacksHigherValue',
 ]
 
 const HANGING_MIN = 2   // pawn units the opponent must win on a square for it to count as "hanging"
@@ -65,6 +66,15 @@ export function detectThemes(
   bestPreview: BestPreview | null,
 ): TacticalTheme[] {
   if (!move.color || !move.after) return []
+  // Checkmate ends the game: nothing else about the move matters (and the engine gives the mated
+  // position no mate distance to go by).
+  if (move.san.endsWith('#')) {
+    return [{
+      kind: 'checkmate',
+      description: 'it is checkmate',
+      highlight: { squares: [], arrows: [{ from: move.from, to: move.to }] },
+    }]
+  }
   const isWhite = move.color === 'w'
   const themes: TacticalTheme[] = []
 
@@ -171,7 +181,7 @@ function forkOrAttack(move: Move): TacticalTheme | null {
   try {
     const chess = new Chess(move.after)
     const opp: Color = move.color === 'w' ? 'b' : 'w'
-    const movedVal = PIECE_VAL[move.piece] ?? 0
+    const movedVal = PIECE_VAL[move.promotion ?? move.piece] ?? 0
     const to = move.to as Square
     const { attacks } = getAttackArrows(move.after, to, move.color)
 
