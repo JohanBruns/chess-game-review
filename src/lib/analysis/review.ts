@@ -116,16 +116,27 @@ export function buildBestPreview(fenBefore: string, bestSan: string | null): Bes
 
 // The coach's opening line on the Summary view (chapter 1), e.g. "You had a nice tactical
 // find in this game. Let's review!" (live-verified wording, 2026-07-08 checkpoint). Picks the
-// most notable highlight across both players — a Brilliant beats a Great beats a high-accuracy
-// game beats the generic fallback.
-export function summaryHeadline(whiteSummary: GameSummary, blackSummary: GameSummary): string {
-  const brilliantCount =
-    whiteSummary.classificationCounts.Brilliant + blackSummary.classificationCounts.Brilliant
-  const greatCount = whiteSummary.classificationCounts.Great + blackSummary.classificationCounts.Great
-  const bestAccuracy = Math.max(whiteSummary.accuracy ?? 0, blackSummary.accuracy ?? 0)
+// most notable highlight — a Brilliant beats a Great beats a high-accuracy game beats the generic
+// fallback. With a known user side only that side's highlights count ("You …"); without one, both
+// do, and the line names the side they belong to.
+export function summaryHeadline(
+  whiteSummary: GameSummary,
+  blackSummary: GameSummary,
+  userSide: 'white' | 'black' | null,
+): string {
+  const candidates = userSide
+    ? [{ who: 'You', summary: userSide === 'white' ? whiteSummary : blackSummary }]
+    : [{ who: 'White', summary: whiteSummary }, { who: 'Black', summary: blackSummary }]
+  const whoHas = (highlight: (s: GameSummary) => boolean) => {
+    const having = candidates.filter(c => highlight(c.summary))
+    return having.length > 1 ? 'Both sides' : having[0]?.who
+  }
 
-  if (brilliantCount > 0) return "You found a brilliant move in this game. Let's review!"
-  if (greatCount > 0) return "You had a nice tactical find in this game. Let's review!"
-  if (bestAccuracy >= 90) return "You played an excellent game. Let's review!"
+  const brilliant = whoHas(s => s.classificationCounts.Brilliant > 0)
+  if (brilliant) return `${brilliant} found a brilliant move in this game. Let's review!`
+  const great = whoHas(s => s.classificationCounts.Great > 0)
+  if (great) return `${great} had a nice tactical find in this game. Let's review!`
+  const excellent = whoHas(s => (s.accuracy ?? 0) >= 90)
+  if (excellent) return `${excellent} played an excellent game. Let's review!`
   return "Let's review your game!"
 }
