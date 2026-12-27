@@ -63,6 +63,7 @@ import {
 import { useTheme } from './hooks/useTheme'
 import { useSettings } from './hooks/useSettings'
 import { useWakeLock } from './hooks/useWakeLock'
+import { useMediaQuery } from './hooks/useMediaQuery'
 import { useSwipe } from './hooks/useSwipe'
 import { usePlayout } from './hooks/usePlayout'
 import { usePuzzles } from './hooks/usePuzzles'
@@ -1095,6 +1096,9 @@ function App() {
   // and the loader and practice/puzzles keep the compact footer (PhoneFooter). The gear menu
   // collects the desktop controls column's actions either way.
   const inSummary = sidebarView === 'summary' && hasReview && !takeover
+  // While the summary hides the board (max-md:hidden below), it is not rendered at all:
+  // react-chessboard measures its squares on every position change and throws at zero width.
+  const boardHidden = useMediaQuery('(width < 48rem)') && inSummary
   const inReview = sidebarView === 'review' && hasReview && !takeover
   const explaining = inReview && reviewSub === 'explain'
   const phoneMenu: FooterAction[] = [
@@ -1260,24 +1264,26 @@ function App() {
               className={`flex-1 min-w-0 aspect-square md:flex-initial md:ml-2.5 md:h-full ${inReview ? 'ml-0' : 'ml-[9px]'}`}
               {...boardSwipe}
             >
-              <BoardErrorBoundary>
-                <BoardPanel
-                  fen={boardView.fen}
-                  lastMoveFrom={boardView.lastMoveFrom}
-                  lastMoveTo={boardView.lastMoveTo}
-                  classification={boardView.classification}
-                  bestMoveArrow={boardView.arrow}
-                  extraArrows={boardView.extraArrows}
-                  extraSquareHighlights={boardView.extraSquares}
-                  showBadges={settings.showBoardBadges}
-                  resultBadge={boardView.resultBadge}
-                  orientation={orientation}
-                  interactive={boardView.interactive}
-                  onPieceDrop={boardView.onDrop}
-                  piecesBasePath={pieceTheme.basePath}
-                  boardImageUrl={boardTheme.url}
-                />
-              </BoardErrorBoundary>
+              {!boardHidden && (
+                <BoardErrorBoundary>
+                  <BoardPanel
+                    fen={boardView.fen}
+                    lastMoveFrom={boardView.lastMoveFrom}
+                    lastMoveTo={boardView.lastMoveTo}
+                    classification={boardView.classification}
+                    bestMoveArrow={boardView.arrow}
+                    extraArrows={boardView.extraArrows}
+                    extraSquareHighlights={boardView.extraSquares}
+                    showBadges={settings.showBoardBadges}
+                    resultBadge={boardView.resultBadge}
+                    orientation={orientation}
+                    interactive={boardView.interactive}
+                    onPieceDrop={boardView.onDrop}
+                    piecesBasePath={pieceTheme.basePath}
+                    boardImageUrl={boardTheme.url}
+                  />
+                </BoardErrorBoundary>
+              )}
             </div>
           </div>
           <div className={`mx-4 md:mx-0 md:ml-10 md:w-[var(--board)] ${inReview ? 'max-md:hidden' : ''}`}>{playerBar(bottomSide)}</div>
