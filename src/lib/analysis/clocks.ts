@@ -63,17 +63,19 @@ export function formatMoveTime(seconds: number): string {
 
 // The last known %clk reading for one side as of a given ply (PlayerBar's static clock —
 // chess.com doesn't tick it live in Game Review, it just shows the reading at the current
-// position). `clocks[i]` holds the reading after ply `i+1` (see parseClocks); White's readings
-// live at odd plies (i even), Black's at even plies (i odd). Falls back to the time control's
+// position). `clocks[i]` holds the reading after ply `i+1` (see parseClocks); the side that moved
+// first (Black in some games from a [FEN] position) has the readings at odd plies (i even), the
+// other one those at even plies. Falls back to the time control's
 // starting allotment before either side has moved, or null if neither is known.
 export function remainingClockSeconds(
   clocks: (number | null)[],
   ply: number,
   side: 'white' | 'black',
   timeControl?: TimeControl | null,
+  firstToMove: 'white' | 'black' = 'white',
 ): number | null {
   let last = timeControl?.initialSeconds ?? null
-  const startIndex = side === 'white' ? 0 : 1
+  const startIndex = side === firstToMove ? 0 : 1
   for (let i = startIndex; i < clocks.length && i + 1 <= ply; i += 2) {
     if (clocks[i] !== null) last = clocks[i]
   }

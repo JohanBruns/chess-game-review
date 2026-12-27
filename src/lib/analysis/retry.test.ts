@@ -42,6 +42,10 @@ describe('isBestMove', () => {
     expect(isBestMove('Nc3', 'Nf3')).toBe(false)
   })
 
+  it('accepts any checkmate, not only the one the engine names', () => {
+    expect(isBestMove('Rd8#', 'Rc8#')).toBe(true)
+  })
+
   it('returns null (unknown) when bestMoveSan is null, not false', () => {
     expect(isBestMove('Nf3', null)).toBeNull()
   })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   disableSharePush,
   enableSharePush,
+  isIos,
   readSharePushState,
   sendTestNotification,
   shareLink,
@@ -29,7 +30,11 @@ export function SharePushSetup() {
       setState('on')
       setMessage('Notifications are on. Now copy the link into your Shortcut.')
     } else if (result.reason === 'denied') {
-      setMessage('Notifications are blocked. Allow them in iOS Settings → Notifications → Game Review.')
+      setMessage(isIos()
+        ? 'Notifications are blocked. Allow them in iOS Settings → Notifications → Game Review.'
+        : 'Notifications are blocked. Allow them for this site in your browser settings.')
+    } else if (result.reason === 'dismissed') {
+      setMessage('Notifications were not allowed. Try again and choose Allow.')
     } else {
       setMessage('Could not turn on notifications. Try again.')
     }

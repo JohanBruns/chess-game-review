@@ -26,6 +26,15 @@ function isGameInProgress() {
   return document.querySelector(ONGOING_GAME_CONTROLS) !== null
 }
 
+// The controls above are only a hint (chess.com may rename them); the game data decides.
+class GameInProgressError extends Error {}
+
+// Without isFinished only a result proves that the game is over; when in doubt it counts as running.
+// Same rule as in api/chesscom-game.ts.
+function isFinished(game) {
+  return game.isFinished ?? /^(1-0|0-1|1\/2-1\/2)$/.test(game.pgnHeaders?.Result ?? '')
+}
+
 // Username: provided by popup/settings > URL query param > page DOM
 function resolveUsername(providedUsername = null) {
   return (
@@ -89,6 +98,7 @@ async function fetchFromOfficialApi(username, gameId) {
 }
 
 // Unofficial: https://www.chess.com/callback/{type}/game/{id}
+// Throws a GameInProgressError for a running game, so that no other strategy is tried.
 async function fetchFromCallbackApi(gameType, gameId) {
   try {
     const res = await fetch(
@@ -97,9 +107,11 @@ async function fetchFromCallbackApi(gameType, gameId) {
     )
     if (!res.ok) return null
     const json = await res.json()
+    if (json?.game && !isFinished(json.game)) throw new GameInProgressError()
     const pgn = json?.game?.pgn || json?.pgn || buildPgnFromCallbackGame(json?.game)
     return typeof pgn === 'string' && pgn.length > 10 ? pgn : null
-  } catch (_) {
+  } catch (e) {
+    if (e instanceof GameInProgressError) throw e
     return null
   }
 }
@@ -163,18 +175,18 @@ function formatClock(tenths) {
   return `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
 }
 
-// __NEXT_DATA__: Next.js bakes server data into a <script> tag
+// __NEXT_DATA__: Next.js bakes server data into a <script> tag. Only a PGN with a result counts —
+// the game on the page may still be running.
 function extractFromNextData() {
   try {
     const el = document.getElementById('__NEXT_DATA__')
     if (!el) return null
     const data = JSON.parse(el.textContent || '{}')
-    return (
+    const pgn =
       data?.props?.pageProps?.game?.pgn ||
       data?.props?.pageProps?.gameData?.pgn ||
-      data?.props?.pageProps?.gamePgn ||
-      null
-    )
+      data?.props?.pageProps?.gamePgn
+    return /\[Result "(1-0|0-1|1\/2-1\/2)"\]/.test(pgn ?? '') ? pgn : null
   } catch (_) {
     return null
   }
@@ -186,16 +198,29 @@ function extractFromNextData() {
 
 const MAX_URL_LENGTH = 8000
 
+// The App-URL setting is free text: complete an address typed without http(s)://, which would
+// otherwise open nothing. Local addresses have no certificate.
+function normalizeAppUrl(appUrl) {
+  const address = appUrl.trim().replace(/\/$/, '')
+  if (!address || /^https?:\/\//.test(address)) return address
+  return `${/^(localhost|[\d.]+)(:|\/|$)/.test(address) ? 'http' : 'https'}://${address}`
+}
+
 // → { url, notice? } on success, { error } otherwise
 async function buildAnalysisUrl({ appUrl, username } = {}) {
   if (!parseGamePath()) {
     return { error: 'Keine chess.com-Partie auf dieser Seite gefunden.' }
   }
-  if (isGameInProgress()) {
-    return { error: 'Die Partie läuft noch — Analyse erst nach Spielende.' }
+  const inProgress = { error: 'Die Partie läuft noch — Analyse erst nach Spielende.' }
+  if (isGameInProgress()) return inProgress
+  const baseUrl = normalizeAppUrl(appUrl || globalThis.chessAnalyzerSettings?.DEFAULT_APP_URL || '')
+  let pgn
+  try {
+    pgn = await extractPgn(username || null)
+  } catch (e) {
+    if (e instanceof GameInProgressError) return inProgress
+    throw e
   }
-  const baseUrl = (appUrl || globalThis.chessAnalyzerSettings?.DEFAULT_APP_URL || '').replace(/\/$/, '')
-  const pgn = await extractPgn(username || null)
   const resolvedUser = resolveUsername(username || null)
 
   if (!pgn) {
@@ -310,7 +335,8 @@ function createButton(variant) {
 
 function ensureModalButton() {
   const slot = document.querySelector(MODAL_SLOT)
-  if (!slot || isGameInProgress() || slot.querySelector(':scope > .cea-modal-slot')) return
+  // Without a game address the button could only answer with an error.
+  if (!slot || !parseGamePath() || isGameInProgress() || slot.querySelector(':scope > .cea-modal-slot')) return
   slot.appendChild(createButton('modal'))
 }
 

@@ -12,7 +12,7 @@ const PENDING_MAX_AGE_MS = 15 * 60 * 1000
 // 'needs-install': iOS only offers push to apps opened from the Home Screen.
 export type SharePushState = 'unsupported' | 'needs-install' | 'off' | 'on'
 
-export type EnableResult = { ok: true } | { ok: false; reason: 'denied' | 'failed' }
+export type EnableResult = { ok: true } | { ok: false; reason: 'denied' | 'dismissed' | 'failed' }
 
 export interface ShareTokenParts {
   endpoint: string
@@ -56,13 +56,19 @@ function isStandalone(): boolean {
     || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
+// Safari on the iPad calls itself a Mac by default; unlike a real Mac it has a touchscreen.
+export function isIos(): boolean {
+  return /iPhone|iPad/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+}
+
 async function currentSubscription(): Promise<PushSubscription | null> {
   const registration = await navigator.serviceWorker.getRegistration()
   return (await registration?.pushManager.getSubscription()) ?? null
 }
 
 export async function readSharePushState(): Promise<SharePushState> {
-  if (/iPhone|iPad/.test(navigator.userAgent) && !isStandalone()) return 'needs-install'
+  if (isIos() && !isStandalone()) return 'needs-install'
   if (!hasPushApis()) return 'unsupported'
   try {
     return readStorage(TOKEN_KEY) && (await currentSubscription()) ? 'on' : 'off'
@@ -73,7 +79,9 @@ export async function readSharePushState(): Promise<SharePushState> {
 
 // Must run directly from a tap: iOS only shows the permission prompt inside a user gesture.
 export async function enableSharePush(): Promise<EnableResult> {
-  if ((await Notification.requestPermission()) !== 'granted') return { ok: false, reason: 'denied' }
+  const permission = await Notification.requestPermission()
+  // 'default': the prompt was closed without an answer, so the browser can ask again.
+  if (permission !== 'granted') return { ok: false, reason: permission === 'denied' ? 'denied' : 'dismissed' }
   try {
     await navigator.serviceWorker.register('/sw.js')
     const registration = await navigator.serviceWorker.ready

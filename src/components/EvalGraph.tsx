@@ -9,18 +9,21 @@ import {
   Tooltip,
 } from 'recharts'
 import type { TooltipProps } from 'recharts'
+import type { Move } from 'chess.js'
 import type { EvalResult } from '../lib/engine/useEngine'
 import type { MoveAnalysis, MoveClass } from '../lib/analysis/classify'
 import { classColor } from '../lib/analysis/classColors'
+import { moveNumber } from '../lib/analysis/moveDisplay'
 
 interface EvalGraphProps {
+  moves: Move[]
   evalResults: (EvalResult | null)[]
   currentPly: number
   onSelectPly: (ply: number) => void
   moveAnalyses?: MoveAnalysis[] | null
 }
 
-type DataPoint = { ply: number; cp: number | null }
+type DataPoint = { ply: number; cp: number | null; label: string }
 
 // Only genuine highlights get a marker dot: the standout good moves (Brilliant, Great) and every
 // error tier (Inaccuracy, Mistake, Blunder, Miss). Routine classes (Best/Excellent/Good) are
@@ -45,8 +48,6 @@ function CustomTooltip({ active, payload }: TooltipProps<number, string>) {
   const d = payload[0].payload as DataPoint
   if (d.cp === null) return null
   const evalStr = d.cp >= EVAL_CLAMP ? '+M' : d.cp <= -EVAL_CLAMP ? '-M' : formatPawns(d.cp)
-  const moveNum = Math.ceil(d.ply / 2)
-  const side = d.ply % 2 === 1 ? 'W' : 'S'
   return (
     <div
       style={{
@@ -58,18 +59,20 @@ function CustomTooltip({ active, payload }: TooltipProps<number, string>) {
         border: '1px solid #4a4744',
       }}
     >
-      {moveNum > 0 ? `${moveNum}${side}: ` : 'Start: '}
-      {evalStr}
+      {d.label}: {evalStr}
     </div>
   )
 }
 
-export function EvalGraph({ evalResults, currentPly, onSelectPly, moveAnalyses }: EvalGraphProps) {
+export function EvalGraph({ moves, evalResults, currentPly, onSelectPly, moveAnalyses }: EvalGraphProps) {
   if (evalResults.length === 0) return null
 
   const data: DataPoint[] = evalResults.map((r, ply) => ({
     ply,
     cp: r !== null ? clampEval(r) : null,
+    label: ply > 0 && moves[ply - 1]
+      ? `${moveNumber(moves[ply - 1])}${moves[ply - 1].color === 'w' ? 'W' : 'B'}`
+      : 'Start',
   }))
 
   const handleClick = (payload: unknown) => {

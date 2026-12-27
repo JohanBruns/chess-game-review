@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useModalDialog } from '../hooks/useModalDialog'
 import type { ReviewSettings } from '../lib/settings'
 import { SharePushSetup } from './SharePushSetup'
 
@@ -9,11 +9,13 @@ interface SettingsMenuProps {
   onChange: (patch: Partial<ReviewSettings>) => void
 }
 
-const TOGGLES: { key: keyof ReviewSettings; label: string }[] = [
+const HINT = 'block text-xs text-cc-text-dim'
+
+const TOGGLES: { key: keyof ReviewSettings; label: string; hint?: string }[] = [
   { key: 'showBestMoveArrow', label: 'Best move arrow' },
   { key: 'showBoardBadges', label: 'Board badges' },
   { key: 'showThreatArrow', label: 'Threat arrow' },
-  { key: 'showEngineLines', label: 'Engine lines' },
+  { key: 'showEngineLines', label: 'Engine lines', hint: 'Shown in the Analysis view' },
   { key: 'coachEnabled', label: 'Coach' },
   { key: 'soundEnabled', label: 'Sound' },
   { key: 'autoplay', label: 'Autoplay (Review)' },
@@ -26,24 +28,23 @@ const TOGGLES: { key: keyof ReviewSettings; label: string }[] = [
 // selectors. Reuses ThemePicker's overlay-modal shell rather than a small popover — this repo has
 // no existing popover primitive and the toggle count doesn't fit comfortably in one anyway.
 export function SettingsMenu({ open, onClose, settings, onChange }: SettingsMenuProps) {
-  useEffect(() => {
-    if (!open) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') { e.preventDefault(); onClose() }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  const dialogRef = useModalDialog(open, onClose)
 
   if (!open) return null
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-center md:p-4"
-      onMouseDown={onClose}
+      // preventDefault: the press would otherwise take the focus from the button it returns to.
+      onMouseDown={e => { e.preventDefault(); onClose() }}
     >
       <div
-        className="w-full md:max-w-sm max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-lg border border-cc-border bg-cc-panel shadow-2xl pb-[env(safe-area-inset-bottom)] md:pb-0 animate-sheet-up md:animate-none"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
+        tabIndex={-1}
+        className="w-full md:max-w-sm max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-lg border border-cc-border bg-cc-panel shadow-2xl pb-[env(safe-area-inset-bottom)] md:pb-0 animate-sheet-up md:animate-none outline-none"
         onMouseDown={e => e.stopPropagation()}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-cc-border bg-cc-panel">
@@ -59,12 +60,15 @@ export function SettingsMenu({ open, onClose, settings, onChange }: SettingsMenu
 
         <div className="p-4 space-y-4">
           <section className="space-y-1.5">
-            {TOGGLES.map(({ key, label }) => (
+            {TOGGLES.map(({ key, label, hint }) => (
               <label
                 key={key}
                 className="flex items-center justify-between gap-3 px-1 py-2.5 md:py-1 rounded hover:bg-cc-surface/60 cursor-pointer"
               >
-                <span className="text-sm text-cc-text">{label}</span>
+                <span className="text-sm text-cc-text">
+                  {label}
+                  {hint && <span className={HINT}>{hint}</span>}
+                </span>
                 <input
                   type="checkbox"
                   checked={settings[key] as boolean}
@@ -89,7 +93,10 @@ export function SettingsMenu({ open, onClose, settings, onChange }: SettingsMenu
               </select>
             </div>
             <div className="flex items-center justify-between gap-3 px-1">
-              <span className="text-sm text-cc-text">Analysis</span>
+              <span className="text-sm text-cc-text">
+                Analysis
+                <span className={HINT}>Applies from the next analysis</span>
+              </span>
               <select
                 value={settings.depth}
                 onChange={e => onChange({ depth: Number(e.target.value) as ReviewSettings['depth'] })}

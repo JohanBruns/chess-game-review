@@ -64,6 +64,10 @@ describe('reviewHeadline', () => {
     expect(reviewHeadline('Rc4', 'Great', true)).toBe('Rc4 is a great move')
   })
 
+  it('calls the only legal move forced, although it is always the engine best too', () => {
+    expect(reviewHeadline('Nxb8', 'Forced', true)).toBe('Nxb8 is forced')
+  })
+
   it('says "is best" when classification itself is Best, even if isEnginesBest is false', () => {
     expect(reviewHeadline('Nf3', 'Best', false)).toBe('Nf3 is best')
   })
@@ -174,39 +178,41 @@ describe('buildBestPreview', () => {
 })
 
 describe('summaryHeadline', () => {
-  it('leads with a brilliant callout when either player has one', () => {
-    const white = gameSummary({ classificationCounts: { Brilliant: 1 } })
-    const black = gameSummary()
-    expect(summaryHeadline(white, black)).toBe(
-      "You found a brilliant move in this game. Let's review!",
-    )
+  const brilliant = gameSummary({ classificationCounts: { Brilliant: 1, Great: 2 } })
+  const great = gameSummary({ classificationCounts: { Great: 1 } })
+  const accurate = gameSummary({ accuracy: 91.2 })
+  const plain = gameSummary({ accuracy: 65 })
+
+  it('speaks to the user about their own best highlight', () => {
+    expect(summaryHeadline(brilliant, plain, 'white')).toBe("You found a brilliant move in this game. Let's review!")
+    expect(summaryHeadline(plain, great, 'black')).toBe("You had a nice tactical find in this game. Let's review!")
+    expect(summaryHeadline(accurate, plain, 'white')).toBe("You played an excellent game. Let's review!")
+    expect(summaryHeadline(great, brilliant, 'white')).toBe("You had a nice tactical find in this game. Let's review!")
   })
 
-  it('falls back to a great-find callout when there is no brilliant but a great move', () => {
-    const white = gameSummary()
-    const black = gameSummary({ classificationCounts: { Great: 1 } })
-    expect(summaryHeadline(white, black)).toBe(
-      "You had a nice tactical find in this game. Let's review!",
-    )
+  it("never credits the user with the opponent's highlights", () => {
+    for (const opponent of [brilliant, great, accurate]) {
+      expect(summaryHeadline(plain, opponent, 'white')).toBe("Let's review your game!")
+      expect(summaryHeadline(opponent, plain, 'black')).toBe("Let's review your game!")
+    }
   })
 
-  it('prefers brilliant over great when both are present', () => {
-    const white = gameSummary({ classificationCounts: { Great: 2 } })
-    const black = gameSummary({ classificationCounts: { Brilliant: 1 } })
-    expect(summaryHeadline(white, black)).toBe(
-      "You found a brilliant move in this game. Let's review!",
-    )
+  it('names the side when it does not know which one the user played', () => {
+    expect(summaryHeadline(brilliant, plain, null)).toBe("White found a brilliant move in this game. Let's review!")
+    expect(summaryHeadline(plain, great, null)).toBe("Black had a nice tactical find in this game. Let's review!")
+    expect(summaryHeadline(accurate, plain, null)).toBe("White played an excellent game. Let's review!")
   })
 
-  it('praises a high-accuracy game with no highlights', () => {
-    const white = gameSummary({ accuracy: 91.2 })
-    const black = gameSummary({ accuracy: 60 })
-    expect(summaryHeadline(white, black)).toBe("You played an excellent game. Let's review!")
+  it('prefers brilliant over great over accuracy across both sides', () => {
+    expect(summaryHeadline(great, brilliant, null)).toBe("Black found a brilliant move in this game. Let's review!")
+    expect(summaryHeadline(accurate, great, null)).toBe("Black had a nice tactical find in this game. Let's review!")
+  })
+
+  it('credits both sides when both have the same highlight', () => {
+    expect(summaryHeadline(accurate, accurate, null)).toBe("Both sides played an excellent game. Let's review!")
   })
 
   it('falls back to the generic prompt otherwise', () => {
-    const white = gameSummary({ accuracy: 70 })
-    const black = gameSummary({ accuracy: 65 })
-    expect(summaryHeadline(white, black)).toBe("Let's review your game!")
+    expect(summaryHeadline(plain, plain, null)).toBe("Let's review your game!")
   })
 })

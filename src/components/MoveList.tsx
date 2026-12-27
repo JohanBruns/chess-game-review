@@ -4,7 +4,7 @@ import type { MoveAnalysis } from '../lib/analysis/classify'
 import { CLASS_ICON } from '../lib/analysis/classIcons'
 import { classTextColor } from '../lib/analysis/classColors'
 import { formatMoveTime } from '../lib/analysis/clocks'
-import { MARKED_CLASSES, splitSan } from '../lib/analysis/moveDisplay'
+import { MARKED_CLASSES, moveRows, splitSan } from '../lib/analysis/moveDisplay'
 
 interface MoveListProps {
   moves: Move[]
@@ -38,7 +38,7 @@ export function MoveList({
 
   // Keep the selected move visible by scrolling the list itself — not scrollIntoView, which
   // would also scroll the page on phones, where the list grows with the page instead.
-  useEffect(() => {
+  const showSelected = () => {
     const list = listRef.current
     const selected = selectedRef.current
     if (!list || !selected) return
@@ -46,9 +46,19 @@ export function MoveList({
     const s = selected.getBoundingClientRect()
     if (s.top < l.top) list.scrollTop -= l.top - s.top
     else if (s.bottom > l.bottom) list.scrollTop += s.bottom - l.bottom
-  }, [currentPly])
+  }
+  useEffect(showSelected, [currentPly])
 
-  if (moves.length === 0) {
+  // Turning a phone or tablet shows the hidden list again (at the top) or makes it lower.
+  const isEmpty = moves.length === 0
+  useEffect(() => {
+    if (!listRef.current) return
+    const observer = new ResizeObserver(showSelected)
+    observer.observe(listRef.current)
+    return () => observer.disconnect()
+  }, [isEmpty])
+
+  if (isEmpty) {
     return (
       <div className="flex-1 min-h-0 flex items-center justify-center text-cc-text-faint text-xs italic">
         No moves loaded
@@ -56,21 +66,12 @@ export function MoveList({
     )
   }
 
-  const rows: { moveNumber: number; whitePly: number; blackPly: number | null }[] = []
-  for (let i = 0; i < moves.length; i += 2) {
-    rows.push({
-      moveNumber: Math.floor(i / 2) + 1,
-      whitePly: i + 1,
-      blackPly: i + 1 < moves.length ? i + 2 : null,
-    })
-  }
-
   // Row geometry measured against chess.com's move list (1440x900): 30px rows with 15px side
   // padding, the move number in the first 40px, White's move from +40px and Black's from +140px,
   // and every second row lifted by a faint 2% white tint.
   return (
     <div ref={listRef} className="flex-1 min-h-[120px] short:min-h-[60px] overflow-y-auto">
-      {rows.map(({ moveNumber, whitePly, blackPly }) => (
+      {moveRows(moves).map(({ moveNumber, whitePly, blackPly }) => (
         <div
           key={moveNumber}
           className={`group h-[30px] flex items-center pl-[15px] pr-2 ${moveNumber % 2 === 0 ? 'bg-white/2' : ''}`}
@@ -79,17 +80,21 @@ export function MoveList({
             {moveNumber}.
           </span>
           <span className="w-[100px] shrink-0 min-w-0">
-            <MoveButton
-              san={moves[whitePly - 1].san}
-              ply={whitePly}
-              currentPly={currentPly}
-              onClick={onSelectPly}
-              selectedRef={selectedRef}
-              analysis={moveAnalyses?.[whitePly - 1] ?? null}
-              isKeyMoment={keyMoments?.has(whitePly - 1) ?? false}
-              timeSeconds={showMoveTimes ? moveTimeSeconds?.[whitePly - 1] ?? null : null}
-              onRetry={onRetry}
-            />
+            {whitePly === null ? (
+              <span className="ml-[22px] px-1 text-[13px] text-white/50">…</span>
+            ) : (
+              <MoveButton
+                san={moves[whitePly - 1].san}
+                ply={whitePly}
+                currentPly={currentPly}
+                onClick={onSelectPly}
+                selectedRef={selectedRef}
+                analysis={moveAnalyses?.[whitePly - 1] ?? null}
+                isKeyMoment={keyMoments?.has(whitePly - 1) ?? false}
+                timeSeconds={showMoveTimes ? moveTimeSeconds?.[whitePly - 1] ?? null : null}
+                onRetry={onRetry}
+              />
+            )}
           </span>
           <span className="flex-1 min-w-0">
             {blackPly !== null && (
@@ -166,7 +171,7 @@ function MoveButton({ san, ply, currentPly, onClick, selectedRef, analysis, isKe
           <button
             onClick={() => onRetry(ply - 1)}
             title="Try this move yourself"
-            className="px-1 -mx-0.5 text-[11px] text-cc-red/70 hover:text-cc-red opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:text-[13px] transition-opacity"
+            className="px-1 -mx-0.5 text-[11px] text-cc-red/70 hover:text-cc-red opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:text-[13px] [@media(hover:none)]:min-w-6 [@media(hover:none)]:h-6 transition-opacity"
           >
             ⚡
           </button>

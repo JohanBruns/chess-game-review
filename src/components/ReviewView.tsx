@@ -47,6 +47,8 @@ interface ReviewViewProps {
   sub: 'idle' | 'explain' | 'best'
   canBest: boolean
   canExplain: boolean
+  // A retry owns the board: no engine line or best-move preview meanwhile.
+  inRetry: boolean
   canNext: boolean
   lineSans: string[]
   lineStep: number
@@ -64,6 +66,7 @@ interface ReviewViewProps {
   onNextGame?: () => void
 
   // Existing components, instantiated by App with all their props, dropped into the layout.
+  opening?: ReactNode
   moveList: ReactNode
   graph: ReactNode
   retry?: ReactNode
@@ -105,7 +108,8 @@ export function ReviewCoach({
         // Reserved height so short and long comments don't make the layout jump: 90px in the
         // desktop sidebar, 73px (a 97px bubble) above the phone board.
         <div className="flex flex-col min-h-[73px] md:min-h-[90px] short:min-h-0">
-          <div className="h-[30px] flex items-start gap-1.5">
+          {/* The sidebar bubble is barely wide enough for "Inaccuracy" next to the pill. */}
+          <div className="h-[30px] flex items-start gap-1.5 md:gap-1 md:-mr-2">
             {sub === 'explain' ? (
               <IconBulb size={24} className="shrink-0 mt-0.5 text-[#f7c631]" />
             ) : (
@@ -190,6 +194,7 @@ export function ReviewView({
   sub,
   canBest,
   canExplain,
+  inRetry,
   canNext,
   lineSans,
   lineStep,
@@ -204,6 +209,7 @@ export function ReviewView({
   puzzleCount = 0,
   onStartPuzzles,
   onNextGame,
+  opening,
   moveList,
   graph,
   retry,
@@ -216,13 +222,14 @@ export function ReviewView({
         start={{ icon: <IconArrowLeft />, label: 'Back to summary', onClick: onBack }}
       />
 
-      <div className="flex-1 min-h-0 flex flex-col p-6 md:px-4 md:pt-4 md:pb-0 short:pt-2 short:px-3">
+      <div className="flex-1 min-h-0 flex flex-col p-6 md:px-4 md:pt-4 md:pb-0 short:pt-2 short:px-3 short:overflow-y-auto">
         <div className="shrink-0 flex flex-col gap-2">
           {/* Phones show the coach above the board instead (App's top strip). */}
           {coachEnabled && (
             // chess.com reserves a fixed 156px for the coach so the buttons below never jump
-            // between short and long comments.
-            <div className="hidden md:block min-h-[156px] short:min-h-0">
+            // between short and long comments. On a flat screen the retry box takes its place, as it
+            // does above the phone board: there's no room for both.
+            <div className={`hidden md:block min-h-[156px] short:min-h-0 ${inRetry ? 'short:hidden' : ''}`}>
               <ReviewCoach
                 active={active}
                 headline={headline}
@@ -244,12 +251,12 @@ export function ReviewView({
           {active && sub === 'idle' && (
             <div className="hidden md:flex gap-2">
               {canExplain && (
-                <button onClick={onExplain} className={`${SECONDARY_BTN} flex-1`} title="Explain" aria-label="Explain">
+                <button onClick={onExplain} disabled={inRetry} className={`${SECONDARY_BTN} flex-1`} title="Explain" aria-label="Explain">
                   <IconBulb size={22} className="text-white/72" />
                 </button>
               )}
               {canBest && (
-                <button onClick={onBest} className={`${SECONDARY_BTN} flex-1`} title="Best move" aria-label="Best move">
+                <button onClick={onBest} disabled={inRetry} className={`${SECONDARY_BTN} flex-1`} title="Best move" aria-label="Best move">
                   <IconStar size={22} className="text-white/72" />
                 </button>
               )}
@@ -325,6 +332,8 @@ export function ReviewView({
             onNextGame={onNextGame}
           />
         )}
+
+        {opening}
 
         {moveList}
 

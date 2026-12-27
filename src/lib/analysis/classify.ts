@@ -3,6 +3,7 @@ import { Chess, type Move, type Square } from 'chess.js'
 // (scripts/captureParityFixtures.ts), without a bundler to resolve them.
 import type { EvalResult } from '../engine/uci.ts'
 import { PIECE_VAL } from './see.ts'
+import { isWhiteMove } from './side.ts'
 
 export type MoveClass =
   | 'Book'
@@ -21,6 +22,7 @@ export type GamePhase = 'opening' | 'middlegame' | 'endgame'
 
 export interface MoveAnalysis {
   moveIndex: number
+  color?: 'w' | 'b'         // the mover, see isWhiteMove
   lossInWinPct: number
   classification: MoveClass
   accuracy: number
@@ -92,7 +94,7 @@ export function playerAccuracy(
 ): number | null {
   const trajectory = buildTrajectory(analyses)
   const playerMoves = analyses.filter(a =>
-    (player === 'white' ? a.moveIndex % 2 === 0 : a.moveIndex % 2 !== 0) &&
+    isWhiteMove(a.moveIndex, a.color) === (player === 'white') &&
     a.classification !== 'Book' && a.classification !== 'Forced',
   )
   return aggregate(trajectory, playerMoves)
@@ -108,7 +110,7 @@ export function phaseAccuracy(
 ): { opening: number | null; middlegame: number | null; endgame: number | null } {
   const trajectory = buildTrajectory(analyses)
   const isPlayerMove = (a: MoveAnalysis) =>
-    (player === 'white' ? a.moveIndex % 2 === 0 : a.moveIndex % 2 !== 0) &&
+    isWhiteMove(a.moveIndex, a.color) === (player === 'white') &&
     a.classification !== 'Book' && a.classification !== 'Forced'
 
   const forPhase = (phase: GamePhase) =>
@@ -530,11 +532,12 @@ function runAnalyses(
     const phase: GamePhase = i < openingEndPly ? 'opening' : endgameStarted ? 'endgame' : 'middlegame'
 
     const isBook = i < openingPly
+    const color = moves[i].color
 
     // Forced = only-legal-move: no skill signal, never promoted to Brilliant/Great. Book takes
     // priority over Forced (original ordering), so this is only checked outside the book.
     if (!isBook && isForcedMove(moves[i])) {
-      analyses.push({ moveIndex: i, lossInWinPct: 0, classification: 'Forced', accuracy: 100, phase })
+      analyses.push({ moveIndex: i, color, lossInWinPct: 0, classification: 'Forced', accuracy: 100, phase })
       continue
     }
     const evalBefore = evalResults[i]
@@ -542,11 +545,11 @@ function runAnalyses(
     if (!evalBefore || !evalAfter) {
       // No engine eval for this ply: a book move still gets its Book label; otherwise skip
       // (unchanged behavior — a mid-game ply without an eval can't be classified).
-      if (isBook) analyses.push({ moveIndex: i, lossInWinPct: 0, classification: 'Book', accuracy: 100, phase })
+      if (isBook) analyses.push({ moveIndex: i, color, lossInWinPct: 0, classification: 'Book', accuracy: 100, phase })
       continue
     }
 
-    const isWhite = i % 2 === 0
+    const isWhite = isWhiteMove(i, color)
     const cpBefore = isWhite ? evalToCp(evalBefore) : -evalToCp(evalBefore)
     const cpAfter  = isWhite ? evalToCp(evalAfter)  : -evalToCp(evalAfter)
 
@@ -613,7 +616,7 @@ function runAnalyses(
     // Book override: inside opening theory keep the Book label UNLESS the move is a genuine
     // Brilliant/Great — chess.com awards those even for known theory (e.g. 6.Nxf7 Fried Liver).
     if (isBook && classification !== 'Brilliant' && classification !== 'Great') {
-      analyses.push({ moveIndex: i, lossInWinPct: 0, classification: 'Book', accuracy: 100, phase })
+      analyses.push({ moveIndex: i, color, lossInWinPct: 0, classification: 'Book', accuracy: 100, phase })
       classByPly.set(i, 'Book')
       continue
     }
@@ -622,6 +625,7 @@ function runAnalyses(
 
     analyses.push({
       moveIndex: i,
+      color,
       lossInWinPct: loss,
       classification,
       accuracy: moveAccuracy(loss),
