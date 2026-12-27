@@ -364,7 +364,10 @@ function App() {
     return getBestMoveArrow(fens[retryMoveIndex], bestSan) ?? undefined
   }, [retryMoveIndex, attemptResult, evalResults, fens])
 
+  // The ply the retry was started from, to go back to on exit.
+  const retryReturnPlyRef = useRef(0)
   const handleRetry = useCallback((moveIndex: number) => {
+    if (retryMoveIndex === null) retryReturnPlyRef.current = currentPly
     setRetryMoveIndex(moveIndex)
     setTrialFen(null)
     setAttemptResult(null)
@@ -372,7 +375,7 @@ function App() {
     // change doesn't end a running explain/best preview.
     setReviewSub('idle')
     goToPly(moveIndex)
-  }, [goToPly])
+  }, [goToPly, retryMoveIndex, currentPly])
 
   const handleTrialDrop = useCallback((from: string, to: string): boolean => {
     if (retryMoveIndex === null) return false
@@ -393,7 +396,8 @@ function App() {
     setRetryMoveIndex(null)
     setTrialFen(null)
     setAttemptResult(null)
-  }, [])
+    goToPly(retryReturnPlyRef.current)
+  }, [goToPly])
 
   // Sound effects
   const captureAudioRef = useRef<HTMLAudioElement | null>(null)
