@@ -1,0 +1,56 @@
+import { describe, it, expect } from 'vitest'
+// The extension has no build step or tests of its own; its content script runs here with stubs.
+import contentScript from '../../extension/content.js?raw'
+
+const FINISHED_PGN = '[Event "x"]\n[Result "1-0"]\n\n1. e4 e5 1-0'
+const RUNNING_PGN = '[Event "x"]\n[Result "*"]\n\n1. e4 e5 *'
+
+// What the popup gets for the game on screen. No resign/draw/abort control is in the page.
+// `callback`: chess.com's callback answer (null: 404), `nextPgn`: the PGN in __NEXT_DATA__.
+async function analysisUrl(callback: unknown, nextPgn: string): Promise<{ url?: string; error?: string }> {
+  type Listener = (msg: unknown, sender: unknown, respond: (result: { url?: string; error?: string }) => void) => void
+  let listener: Listener | undefined
+  const stubs = {
+    globalThis: {},
+    location: { pathname: '/game/daily/123456', search: '' },
+    document: {
+      querySelector: () => null,
+      getElementById: (id: string) => id === '__NEXT_DATA__'
+        ? { textContent: JSON.stringify({ props: { pageProps: { game: { pgn: nextPgn } } } }) }
+        : {},
+    },
+    MutationObserver: class { observe() {} },
+    chrome: { runtime: { onMessage: { addListener: (l: Listener) => { listener = l } } } },
+    fetch: async () => new Response(JSON.stringify(callback), { status: callback ? 200 : 404 }),
+  }
+  new Function(...Object.keys(stubs), contentScript)(...Object.values(stubs))
+  return new Promise(resolve => {
+    listener!({ type: 'GET_ANALYSIS_URL', settings: { appUrl: 'https://app.test' } }, null, resolve)
+  })
+}
+
+describe('extension content script', () => {
+  it.each([
+    ['isFinished is false', { moveList: 'mC0K', isFinished: false, pgnHeaders: { Result: '*' } }],
+    ['only the result says so', { moveList: 'mC0K', pgnHeaders: { Result: '*' } }],
+    ['nothing says it is over', { moveList: 'mC0K' }],
+    ['no move was played yet', { moveList: '', isFinished: false }],
+  ])('refuses a running game without looking elsewhere: %s', async (_name, game) => {
+    const result = await analysisUrl({ game }, FINISHED_PGN)
+    expect(result.url).toBeUndefined()
+    expect(result.error).toContain('Die Partie läuft noch')
+  })
+
+  it.each([
+    ['isFinished is true', { moveList: 'mC0K', isFinished: true }],
+    ['isFinished is missing, but there is a result', { moveList: 'mC0K', pgnHeaders: { Result: '1/2-1/2' } }],
+  ])('opens a finished game: %s', async (_name, game) => {
+    const result = await analysisUrl({ game }, '')
+    expect(decodeURIComponent(result.url!)).toContain('1. e2e4 e7e5')
+  })
+
+  it('takes the PGN in the page only when it has a result', async () => {
+    expect(decodeURIComponent((await analysisUrl(null, FINISHED_PGN)).url!)).toContain(FINISHED_PGN)
+    expect((await analysisUrl(null, RUNNING_PGN)).url).not.toContain('pgn=')
+  })
+})

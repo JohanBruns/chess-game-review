@@ -204,6 +204,13 @@ describe('fetchSharedGamePgn', () => {
     expect(urls.filter(u => u.includes('/player/jojo2go/'))).toHaveLength(3)
   })
 
+  it('says that a game is still running and does not search the archives', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 409 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(fetchSharedGamePgn(shared, null)).rejects.toThrow('still being played')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('returns null when nothing finds the game', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
     expect(await fetchSharedGamePgn(shared, null)).toBeNull()

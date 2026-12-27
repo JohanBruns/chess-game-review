@@ -118,18 +118,29 @@ function formatClock(tenths: number): string {
   return `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
 }
 
+// chess.com's fair-play rules forbid engine analysis of a running game; the message is meant for
+// the user.
+export class GameInProgressError extends Error {
+  constructor() {
+    super('This game is still being played. You can analyze it once it is over.')
+  }
+}
+
 // Same-origin serverless proxy (api/chesscom-game.ts) for the callback endpoint — chess.com
 // doesn't send CORS headers there, so the browser can't call it directly. It's available the
 // instant a game ends; not present under `npm run dev`, where the archive fallback takes over.
+// Throws a GameInProgressError when the game isn't over yet.
 async function fetchViaCallbackProxy(shared: SharedGame): Promise<string | null> {
   try {
     const typeParam = shared.type ? `&type=${shared.type}` : ''
     const res = await fetch(`/api/chesscom-game?id=${shared.id}${typeParam}`)
+    if (res.status === 409) throw new GameInProgressError()
     if (!res.ok) return null
     const json = await res.json() as { game?: CallbackGame }
     const pgn = buildPgnFromCallbackGame(json.game)
     return pgn ? withGameLink(pgn, shared) : null
-  } catch {
+  } catch (e) {
+    if (e instanceof GameInProgressError) throw e
     return null
   }
 }
@@ -230,6 +241,7 @@ export async function fetchRecentGames(username: string, { fresh = false } = {})
 
 // Resolves a shared game to a PGN: callback proxy first (instant, needs no username), then the
 // archives of the players named in the share text, then of the user's own saved username.
+// Throws a GameInProgressError for a game that is still being played.
 export async function fetchSharedGamePgn(
   shared: SharedGame,
   knownUsername: string | null,

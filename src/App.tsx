@@ -811,6 +811,10 @@ function App() {
       setLinkLoading(false)
       if (sharedPgn) handleLoadPgn(sharedPgn, undefined, undefined, move)
       else setLinkError('Could not load this chess.com game.')
+    }, (e: Error) => {
+      if (request !== linkRequestRef.current) return
+      setLinkLoading(false)
+      setLinkError(e.message)
     })
   }, [handleLoadPgn])
   const watchLoads = useCallback(() => {
