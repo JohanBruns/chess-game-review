@@ -235,3 +235,23 @@ test('the ways back from the review lead to the summary, also for the second gam
   await expect(startReview(page)).toBeVisible()
   await expect(page.getByText('Anna', { exact: true }).last()).toBeVisible()
 })
+
+test('a shared text without a game ends the Explain line on the board', async ({ page, isMobile }) => {
+  await page.goto(`/?pgn=${encodeURIComponent(mate)}`)
+  await startReview(page).click({ timeout: 45_000 })
+  await expect(page).toHaveURL(/[?&]move=1\b/)
+  await page.getByRole('button', { name: isMobile ? 'Show' : 'Explain', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Got it!' }).filter({ visible: true }).first()).toBeVisible()
+
+  // What public/sw.js leaves behind for a text from the share sheet; the app looks on its return.
+  await page.evaluate(async () => {
+    const cache = await caches.open('share-push-pending')
+    await cache.put('/share-push-pending', new Response(JSON.stringify({ text: 'hello', savedAt: Date.now() })))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.getByText('This is not a PGN')).toBeVisible()
+
+  // The arrow keys move through the game again, not through the engine line.
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/[?&]move=2\b/)
+})

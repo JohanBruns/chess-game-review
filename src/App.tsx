@@ -650,6 +650,9 @@ function App() {
   const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black', note?: string) => {
     const loaded = loadPgn(newPgn)
     setSidebarView('setup')
+    // As on every way out of the review: no engine-line preview left on the board.
+    setReviewSub('idle')
+    setExplainStep(0)
     if (!loaded) return // the game on the board stays, and so does its analysis
     clearAnalysis()
     setAutoplayOverride(null)
