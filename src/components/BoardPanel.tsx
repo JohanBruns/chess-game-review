@@ -152,7 +152,9 @@ export function BoardPanel({
         result.push({ startSquare: a.from, endSquare: a.to, color: a.color })
       }
     }
-    return result
+    // react-chessboard keys arrows by their squares, so two on the same squares (a coach phrase
+    // pointing at the best move) clash. Keep the last one, which was drawn on top.
+    return [...new Map(result.map(a => [`${a.startSquare}${a.endSquare}`, a])).values()]
   }, [bestMoveArrow, extraArrows])
 
   const badge =
