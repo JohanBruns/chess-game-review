@@ -29,7 +29,32 @@ async function analysisUrl(callback: unknown, nextPgn: string, appUrl = 'https:/
   })
 }
 
+// Whether the game-over window at this address gets the button.
+function modalButtonAt(pathname: string): boolean {
+  let added = false
+  const element = { append() {}, appendChild() {}, addEventListener() {} }
+  const slot = { querySelector: () => null, appendChild: () => { added = true } }
+  const stubs = {
+    globalThis: {},
+    location: { pathname, search: '' },
+    document: {
+      querySelector: (selector: string) => selector.startsWith('.game-over') ? slot : null,
+      getElementById: () => ({}),
+      createElement: () => ({ ...element }),
+    },
+    MutationObserver: class { observe() {} },
+    chrome: { runtime: { onMessage: { addListener() {} } } },
+  }
+  new Function(...Object.keys(stubs), contentScript)(...Object.values(stubs))
+  return added
+}
+
 describe('extension content script', () => {
+  it('adds the button to the game-over window only at a game address', () => {
+    expect(modalButtonAt('/game/123456')).toBe(true)
+    expect(modalButtonAt('/play/computer')).toBe(false)
+  })
+
   it.each([
     ['isFinished is false', { moveList: 'mC0K', isFinished: false, pgnHeaders: { Result: '*' } }],
     ['only the result says so', { moveList: 'mC0K', pgnHeaders: { Result: '*' } }],

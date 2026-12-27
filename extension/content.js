@@ -335,7 +335,8 @@ function createButton(variant) {
 
 function ensureModalButton() {
   const slot = document.querySelector(MODAL_SLOT)
-  if (!slot || isGameInProgress() || slot.querySelector(':scope > .cea-modal-slot')) return
+  // Without a game address the button could only answer with an error.
+  if (!slot || !parseGamePath() || isGameInProgress() || slot.querySelector(':scope > .cea-modal-slot')) return
   slot.appendChild(createButton('modal'))
 }
 
