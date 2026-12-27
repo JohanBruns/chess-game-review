@@ -451,6 +451,47 @@ describe('classifyMove — rating-aware Brilliant/Great thresholds', () => {
   })
 })
 
+describe('classifyMove — Great by the gap to the second-best line, below 1600', () => {
+  // cp → win%: 600 → 90, 200 → 68, 150 → 63, 110 → 60, 30 → 53, 0 → 50, -200 → 32, -500 → 14.
+  const bestMove = (bestCp: number, secondCp: number, { loss = 0, erred = false, rating = 800 as number | null } = {}) =>
+    classifyMove(
+      loss, true, undefined, winPct(bestCp), bestCp, secondCp, undefined, winPct(bestCp) - loss, rating ?? undefined,
+      false, false, erred,
+    )
+
+  it('fires: keeps an advantage the second-best line mostly gives away', () => {
+    expect(bestMove(200, 30)).toBe('Great')
+  })
+
+  it('blocked: the gap is too small, or the position is level or won anyway', () => {
+    expect(bestMove(200, 110)).toBe('Best')
+    expect(bestMove(0, -500)).toBe('Best')
+    expect(bestMove(600, 150)).toBe('Best')
+  })
+
+  it('right after an opponent error a small gap is enough, but not a tiny one', () => {
+    expect(bestMove(200, 110, { erred: true })).toBe('Great')
+    expect(bestMove(200, 160, { erred: true })).toBe('Best')
+  })
+
+  it('a level position is enough right after an opponent error, a lost one is not', () => {
+    expect(bestMove(0, -200, { erred: true })).toBe('Great')
+    expect(bestMove(-200, -500, { erred: true })).toBe('Best')
+  })
+
+  it('blocked: the move itself loses more than search noise', () => {
+    expect(bestMove(200, 30, { loss: 2 })).toBe('Great')
+    expect(bestMove(200, 30, { loss: 3 })).toBe('Best')
+  })
+
+  it('higher or unknown ratings keep the stricter only-move rule', () => {
+    for (const rating of [1800, 2200, null]) {
+      expect(bestMove(200, 30, { rating }), String(rating)).toBe('Best')
+      expect(bestMove(0, -500, { rating }), String(rating)).toBe('Great')
+    }
+  })
+})
+
 describe('classifyMove — Great swing branches', () => {
   it('fires: lost -> equal via a near-best move (winPctAfterRaw, not the loss-derived reconstruction)', () => {
     // winPctBefore=40 (lost), loss=1 (near-best, isNearBest), winPctAfterRaw=52 (equal) —

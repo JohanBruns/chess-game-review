@@ -46,8 +46,8 @@
    "mate": null,
    "bestMoveSan": "e4",
    "pv": "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nc3 Bc5",
-   "secondBestCp": 19,
-   "secondBestMoveSan": "d4",
+   "secondBestCp": null,
+   "secondBestMoveSan": null,
    "thirdBestCp": null,
    "thirdBestMoveSan": null
   },
@@ -56,8 +56,8 @@
    "mate": null,
    "bestMoveSan": "e5",
    "pv": "e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 dxc6 Qxd8+",
-   "secondBestCp": 39,
-   "secondBestMoveSan": "e6",
+   "secondBestCp": null,
+   "secondBestMoveSan": null,
    "thirdBestCp": null,
    "thirdBestMoveSan": null
   },
@@ -106,8 +106,8 @@
    "mate": null,
    "bestMoveSan": "Qg5",
    "pv": "Qg5 Qxg5 Nxg5 Nf6 d3 d5 Nc3 h6 Nf3 Nb4",
-   "secondBestCp": -80,
-   "secondBestMoveSan": "Qh4",
+   "secondBestCp": null,
+   "secondBestMoveSan": null,
    "thirdBestCp": null,
    "thirdBestMoveSan": null
   },
@@ -246,8 +246,8 @@
    "mate": null,
    "bestMoveSan": "d4",
    "pv": "d4 exd3 Bxd3 Nd5 Qa4+ Bd7 Bb5 O-O-O Bxd7+ Rxd7",
-   "secondBestCp": -101,
-   "secondBestMoveSan": "Bb5+",
+   "secondBestCp": null,
+   "secondBestMoveSan": null,
    "thirdBestCp": null,
    "thirdBestMoveSan": null
   },
