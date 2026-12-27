@@ -103,6 +103,12 @@ export function useEngine() {
   // every move but the stored best one, and its bestmove merges the lines it found into
   // evalResults[refineIndex] (withAlternativeLines) instead of becoming `result`.
   const refineIndexRef = useRef<number | null>(null)
+  // Tells the caller of refinePosition that another search replaced its refinement.
+  const refineDroppedRef = useRef<(() => void) | null>(null)
+  const dropRefinement = useCallback(() => {
+    if (refineIndexRef.current !== null) refineDroppedRef.current?.()
+    refineIndexRef.current = null
+  }, [])
   const lastCpRef = useRef<number | null>(null)
   const lastMateRef = useRef<number | null>(null)
   const lastPvRef = useRef<string[]>([])
@@ -334,7 +340,7 @@ export function useEngine() {
     abortBatch()
     batchGenRef.current++
     batchActiveRef.current = false
-    refineIndexRef.current = null
+    dropRefinement()
     setState(prev => ({
       ...prev,
       isEvaluating: true,
@@ -344,7 +350,7 @@ export function useEngine() {
       error: null,
     }))
     requestEval(fen)
-  }, [requestEval])
+  }, [requestEval, dropRefinement])
 
   // Practice takes over from the explained line: end its search and drop its eval, which would
   // otherwise show for the practice position. A refinement belongs to the review and goes on.
@@ -361,7 +367,8 @@ export function useEngine() {
   // every move but the stored best one supplies the missing lines, merged into
   // evalResults[fenIndex]; the stored eval, best move and batch second line stay as they are.
   // No-op during a batch, without a stored result, or when the best move has no alternative.
-  const refinePosition = useCallback((fenIndex: number, fen: string) => {
+  // `onDropped` is called when another search replaces this one before it is done.
+  const refinePosition = useCallback((fenIndex: number, fen: string, onDropped: () => void) => {
     if (initPhaseRef.current !== 'ready' || batchActiveRef.current) return
     if (playRequestRef.current) return // never at the cost of a practice reply
     const stored = batchResultsRef.current[fenIndex]
@@ -370,6 +377,7 @@ export function useEngine() {
     if (alternatives.length === 0) return
     movetimeRef.current = SINGLE_MOVETIME_MS[depthRef.current] ?? DEFAULT_MOVETIME_MS
     refineIndexRef.current = fenIndex
+    refineDroppedRef.current = onDropped
     setState(prev => ({ ...prev, isEvaluating: true, error: null }))
     requestEval(fen, alternatives)
   }, [requestEval])
@@ -486,11 +494,11 @@ export function useEngine() {
       }
       if (playRequestRef.current) playRequestRef.current(null) // supersede any stale request
       playRequestRef.current = resolve
-      refineIndexRef.current = null // a superseded in-flight refinement must not merge later
+      dropRefinement() // a superseded in-flight refinement must not merge later
       setState(prev => ({ ...prev, isEvaluating: true, error: null }))
       queue.request(() => startSearch(fen, `go movetime ${movetimeMs}`, movetimeMs))
     })
-  }, [state.isReady, startSearch])
+  }, [state.isReady, startSearch, dropRefinement])
 
   return {
     isReady: state.isReady,

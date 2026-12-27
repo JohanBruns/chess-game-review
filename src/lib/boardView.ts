@@ -50,8 +50,8 @@ export interface BoardViewInput {
   extraArrows?: ColoredArrow[]
   extraSquares?: Record<string, string>
   onRetryDrop: DropHandler
-  // Practice-from-here, when active (fen known).
-  playout: { fen: string; lastMove: SquarePair | null; isUserTurn: boolean; onDrop: DropHandler } | null
+  // Practice-from-here, when active (fen known). finalCp = the eval once the game is over.
+  playout: { fen: string; finalCp: number | null; lastMove: SquarePair | null; isUserTurn: boolean; onDrop: DropHandler } | null
   // Puzzle drill, when active (a puzzle is current).
   puzzle: {
     fenBefore: string
@@ -143,7 +143,13 @@ export function deriveBoardView(input: BoardViewInput): BoardView {
     view.lastMoveTo = p.lastMove?.to
     view.classification = undefined
     view.arrow = undefined
-    view.evalResult = input.liveEval ?? view.evalResult // live eval from the play-out search
+    // Live eval from the play-out search. None runs on a finished game, so that has its own.
+    view.evalResult = p.finalCp !== null
+      ? {
+          cp: p.finalCp, mate: null, bestMoveSan: null, pv: null,
+          secondBestCp: null, secondBestMoveSan: null, thirdBestCp: null, thirdBestMoveSan: null,
+        }
+      : input.liveEval ?? view.evalResult
     view.interactive = p.isUserTurn
     view.onDrop = p.onDrop
     view.resultBadge = undefined

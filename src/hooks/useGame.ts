@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import type { Move } from 'chess.js'
 import { parseClocks, parseTimeControl, moveTimes as computeMoveTimes, type TimeControl } from '../lib/analysis/clocks'
-import { describeLoadError, readPgn } from '../lib/pgn'
+import { describeLoadError, playerName, readPgn } from '../lib/pgn'
 
 const DEFAULT_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -50,10 +50,9 @@ export function useGame() {
   const [game, setGame] = useState<GameData>(INITIAL_GAME)
   const [currentPly, setCurrentPly] = useState(0)
 
-  // Holds the last COMMITTED ply for when queue() runs before any frame has flushed yet
-  // (pendingRef is still null then).
+  // The ply last handed to setCurrentPly, for when queue() runs with nothing pending. Set along
+  // with the state, not after the render: a key pressed in between would step from the old ply.
   const currentPlyRef = useRef(currentPly)
-  useEffect(() => { currentPlyRef.current = currentPly }, [currentPly])
 
   const pendingRef = useRef<number | null>(null)   // intended, not-yet-committed target ply
   const rafRef = useRef<number | null>(null)
@@ -79,8 +78,8 @@ export function useGame() {
       const headers = chess.header()
       const whiteElo = parseElo(headers.WhiteElo)
       const blackElo = parseElo(headers.BlackElo)
-      const whiteName = headers.White || undefined
-      const blackName = headers.Black || undefined
+      const whiteName = playerName(headers.White)
+      const blackName = playerName(headers.Black)
       const result = headers.Result || undefined
       const clocks = parseClocks(pgn)
       const timeControl = parseTimeControl(headers.TimeControl)
@@ -96,6 +95,7 @@ export function useGame() {
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
       }
+      currentPlyRef.current = 0
       setCurrentPly(0)
       return true
     } catch (e) {
@@ -107,6 +107,7 @@ export function useGame() {
   const flush = useCallback(() => {
     rafRef.current = null
     if (pendingRef.current !== null) {
+      currentPlyRef.current = pendingRef.current
       setCurrentPly(pendingRef.current)
       pendingRef.current = null
     }
@@ -114,7 +115,7 @@ export function useGame() {
 
   // Bundles a burst of navigation intents (e.g. OS key-repeat) into one commit per animation
   // frame, so react-chessboard's per-position animation/layout effect never gets interrupted
-  // faster than the browser can paint. compute() receives the last intended-or-committed ply.
+  // faster than the browser can paint. compute() receives the last intended-or-applied ply.
   const queue = useCallback((compute: (base: number) => number) => {
     const base = pendingRef.current ?? currentPlyRef.current
     pendingRef.current = compute(base)

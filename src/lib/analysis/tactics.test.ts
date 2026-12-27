@@ -87,6 +87,20 @@ describe('detectThemes', () => {
     expect(mate!.highlight.arrows).toEqual([{ from: 'e2', to: 'e4' }])
   })
 
+  it('says so when the move is checkmate, and nothing else', () => {
+    // The engine gives the mated position no mate distance. The new queen also attacks the knight.
+    const move = playMove('1n5k/4P1pp/8/8/8/8/8/4K3 w - - 0 1', 'e8=Q#')
+    const themes = detectThemes(move, evalOf({ mate: 1 }), evalOf({ cp: 10000 }), null)
+    expect(themes.map(t => t.description)).toEqual(['it is checkmate'])
+    expect(themes[0].highlight.arrows).toEqual([{ from: 'e7', to: 'e8' }])
+  })
+
+  it('judges the targets of a promoted pawn by its new piece', () => {
+    // King and knight are attacked, but a knight is no target for a queen.
+    const move = playMove('1n5k/6P1/8/8/8/8/8/4K3 w - - 0 1', 'g8=Q+')
+    expect(detectThemes(move, QUIET, QUIET, null).map(t => t.kind)).not.toContain('fork')
+  })
+
   it('flags a move that allows a forced mate against the mover', () => {
     const move = playMove('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e4')
     const themes = detectThemes(move, QUIET, evalOf({ mate: -1 }), null)
@@ -110,6 +124,13 @@ describe('detectThemes', () => {
     expect(missed).toBeDefined()
     expect(missed!.description).toContain('Ra8')
     expect(missed!.description).toContain('checkmate')
+  })
+
+  it('calls a missed mate in several moves a forced mate, not checkmate', () => {
+    const fenBefore = '7k/8/8/8/8/8/R7/1R2K3 w - - 0 1'
+    const move = playMove(fenBefore, 'Kd1')
+    const themes = detectThemes(move, evalOf({ mate: 2 }), evalOf({ cp: 900 }), buildBestPreview(fenBefore, 'Ra7'))
+    expect(themes.find(t => t.kind === 'missedMate')!.description).toBe('Ra7 would have forced mate in 2')
   })
 
   it('flags a missed win when a clearly winning position slips to equal', () => {

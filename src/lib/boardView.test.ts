@@ -56,6 +56,12 @@ describe('deriveBoardView', () => {
     expect(v.extraArrows).toHaveLength(1)
   })
 
+  it('shows the result of a finished practice game, not the last search', () => {
+    const playout = { fen: 'PLAY', finalCp: 0, lastMove: null, isUserTurn: false, onDrop: playDrop }
+    const v = deriveBoardView(base({ evalAfter: evalOf({ mate: 1 }), liveEval: evalOf({ mate: 1 }), playout }))
+    expect(v.evalResult).toMatchObject({ cp: 0, mate: null })
+  })
+
   it('falls back to the live eval before the batch analysis exists', () => {
     expect(deriveBoardView(base({ evalAfter: null, liveEval: LIVE })).evalResult).toBe(LIVE)
   })
@@ -128,7 +134,7 @@ describe('deriveBoardView', () => {
     const v = deriveBoardView(base({
       liveEval: LIVE,
       retry: { trialFen: null, attempt: null },
-      playout: { fen: 'PLAY', lastMove: { from: 'c7', to: 'c5' }, isUserTurn: true, onDrop: playDrop },
+      playout: { fen: 'PLAY', finalCp: null, lastMove: { from: 'c7', to: 'c5' }, isUserTurn: true, onDrop: playDrop },
     }))
     expect(v.fen).toBe('PLAY')
     expect([v.lastMoveFrom, v.lastMoveTo]).toEqual(['c7', 'c5'])
@@ -166,7 +172,7 @@ describe('deriveBoardView', () => {
 
   it('play-out wins over a puzzle', () => {
     const v = deriveBoardView(base({
-      playout: { fen: 'PLAY', lastMove: null, isUserTurn: false, onDrop: playDrop },
+      playout: { fen: 'PLAY', finalCp: null, lastMove: null, isUserTurn: false, onDrop: playDrop },
       puzzle: {
         fenBefore: 'PUZZLE', evalBefore: null, attempt: null, revealed: false, bestPreview: null, onDrop: puzzleDrop,
       },

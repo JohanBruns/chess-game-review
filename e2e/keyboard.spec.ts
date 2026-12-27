@@ -101,3 +101,15 @@ test('Enter stays "Next" after a mouse click on a button', async ({ page }) => {
   await expect(page).toHaveURL(/move=10$/)
   await expect(heading(page, 'Settings')).toBeHidden()
 })
+
+test('a key pressed right after a step was applied is not lost', async ({ page }) => {
+  await openReview(page)
+  // The second press comes in the same frame, after the first step went to React but before it
+  // rendered (the app's own frame callback is registered first, so it runs first).
+  await page.evaluate(() => {
+    const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    press()
+    requestAnimationFrame(press)
+  })
+  await expect(page).toHaveURL(/move=8$/)
+})

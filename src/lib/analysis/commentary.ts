@@ -14,7 +14,7 @@ export interface CommentaryContext {
 // went wrong (hanging/mate allowed/chance missed); a strong move by what it achieves (mate/fork).
 const NEGATIVE: ThemeKind[] = ['allowsMate', 'hangingPiece']
 const MISSED: ThemeKind[] = ['missedMate', 'missedWin']
-const POSITIVE: ThemeKind[] = ['mateThreat', 'fork', 'attacksHigherValue']
+const POSITIVE: ThemeKind[] = ['checkmate', 'mateThreat', 'fork', 'attacksHigherValue']
 
 function allowedKinds(cls: MoveClass): Set<ThemeKind> {
   if (cls === 'Miss') return new Set([...MISSED, ...NEGATIVE])

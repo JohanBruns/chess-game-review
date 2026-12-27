@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { classificationCounts, phaseGrade, buildGameSummary } from './summary'
+import { CLASS_DISPLAY_ORDER } from './classIcons'
 import type { MoveAnalysis, MoveClass, GamePhase } from './classify'
 
 const analysis = (
@@ -33,6 +34,10 @@ describe('classificationCounts', () => {
     expect(counts.Brilliant).toBe(0)
     expect(counts.Forced).toBe(0)
     expect(Object.keys(counts).length).toBe(11)
+  })
+
+  it('has a row in the summary table for every class, so the rows add up to all moves', () => {
+    expect([...CLASS_DISPLAY_ORDER].sort()).toEqual(Object.keys(classificationCounts([], 'white')).sort())
   })
 })
 

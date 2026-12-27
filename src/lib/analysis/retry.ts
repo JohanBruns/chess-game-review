@@ -20,8 +20,10 @@ export function attemptMove(fen: string, from: string, to: string): AttemptResul
 }
 
 // Same equality check classify.ts uses for the 'Best' classification (isEngineBestMove) —
-// exact SAN match, no near-best tolerance. bestMoveSan === null means "no engine reference
+// exact SAN match, no near-best tolerance — except that any checkmate is right: no move is faster,
+// and the engine names only one of several. bestMoveSan === null means "no engine reference
 // available for this position" (tri-state), not "wrong".
 export function isBestMove(attemptedSan: string, bestMoveSan: string | null): boolean | null {
+  if (attemptedSan.endsWith('#')) return true
   return bestMoveSan === null ? null : attemptedSan === bestMoveSan
 }

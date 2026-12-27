@@ -108,7 +108,8 @@ export function ReviewCoach({
         // Reserved height so short and long comments don't make the layout jump: 90px in the
         // desktop sidebar, 73px (a 97px bubble) above the phone board.
         <div className="flex flex-col min-h-[73px] md:min-h-[90px] short:min-h-0">
-          <div className="h-[30px] flex items-start gap-1.5">
+          {/* The sidebar bubble is barely wide enough for "Inaccuracy" next to the pill. */}
+          <div className="h-[30px] flex items-start gap-1.5 md:gap-1 md:-mr-2">
             {sub === 'explain' ? (
               <IconBulb size={24} className="shrink-0 mt-0.5 text-[#f7c631]" />
             ) : (

@@ -38,7 +38,7 @@ export function MoveList({
 
   // Keep the selected move visible by scrolling the list itself — not scrollIntoView, which
   // would also scroll the page on phones, where the list grows with the page instead.
-  useEffect(() => {
+  const showSelected = () => {
     const list = listRef.current
     const selected = selectedRef.current
     if (!list || !selected) return
@@ -46,9 +46,19 @@ export function MoveList({
     const s = selected.getBoundingClientRect()
     if (s.top < l.top) list.scrollTop -= l.top - s.top
     else if (s.bottom > l.bottom) list.scrollTop += s.bottom - l.bottom
-  }, [currentPly])
+  }
+  useEffect(showSelected, [currentPly])
 
-  if (moves.length === 0) {
+  // Turning a phone or tablet shows the hidden list again (at the top) or makes it lower.
+  const isEmpty = moves.length === 0
+  useEffect(() => {
+    if (!listRef.current) return
+    const observer = new ResizeObserver(showSelected)
+    observer.observe(listRef.current)
+    return () => observer.disconnect()
+  }, [isEmpty])
+
+  if (isEmpty) {
     return (
       <div className="flex-1 min-h-0 flex items-center justify-center text-cc-text-faint text-xs italic">
         No moves loaded
@@ -161,7 +171,7 @@ function MoveButton({ san, ply, currentPly, onClick, selectedRef, analysis, isKe
           <button
             onClick={() => onRetry(ply - 1)}
             title="Try this move yourself"
-            className="px-1 -mx-0.5 text-[11px] text-cc-red/70 hover:text-cc-red opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:text-[13px] transition-opacity"
+            className="px-1 -mx-0.5 text-[11px] text-cc-red/70 hover:text-cc-red opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:text-[13px] [@media(hover:none)]:min-w-6 [@media(hover:none)]:h-6 transition-opacity"
           >
             ⚡
           </button>

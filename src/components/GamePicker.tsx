@@ -204,6 +204,12 @@ export function GamePicker({ onLoad, watchLoads, error, note, loading, initialUs
   const displayError = fetchError ?? error
   const busy = isLoading || !!loading
 
+  // On a low phone the message appears behind the bottom bar.
+  const errorRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    errorRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [displayError])
+
   // Lives at the top of the sidebar's setup chapter (chess.com has no top bar — the page is just
   // board + sidebar), so the controls stack vertically in the sidebar's width. The username comes
   // last: it's typed once and then saved.
@@ -293,7 +299,7 @@ export function GamePicker({ onLoad, watchLoads, error, note, loading, initialUs
       {loading ? (
         <span className="text-white/72 text-xs">Loading game from chess.com…</span>
       ) : displayError ? (
-        <span className="text-cc-red text-xs">{displayError}</span>
+        <span ref={errorRef} className="text-cc-red text-xs max-md:scroll-mb-[calc(57px+env(safe-area-inset-bottom))]">{displayError}</span>
       ) : note && (
         <span className="text-white/72 text-xs">{note}</span>
       )}

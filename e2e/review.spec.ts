@@ -107,11 +107,8 @@ test('the Autoplay setting starts every review, also after the button paused one
 })
 
 test('engine lines keep coming after leaving Practice before the engine answered', async ({ page }) => {
-  let finishedSearches = 0
-  page.on('console', msg => { if (msg.text().includes('[SF] bestmove')) finishedSearches++ })
   await page.addInitScript(() => localStorage.setItem('gr.settings', JSON.stringify({ showEngineLines: true })))
   await openReview(page, 'sonderzuege-remis', 3)
-  await expect.poll(() => finishedSearches, { timeout: 15_000 }).toBeGreaterThanOrEqual(1)
 
   await page.getByRole('button', { name: 'Practice' }).click()
   await page.locator('[data-square="f6"]').click()
@@ -126,10 +123,50 @@ test('engine lines keep coming after leaving Practice before the engine answered
   })
   await page.waitForTimeout(1500) // let searches that are still running end
 
-  const before = finishedSearches
+  // The lines show in the Analysis view. The whole-game analysis stores at most two per position,
+  // so the third needs a search of its own.
+  await page.getByRole('button', { name: 'Back to summary' }).click()
+  await page.getByRole('button', { name: 'Load another game' }).click()
+  const lines = page.locator('.font-mono > .cursor-default')
+  await expect(lines).toHaveCount(3, { timeout: 10_000 })
   await page.keyboard.press('ArrowRight')
   await expect(page).toHaveURL(/move=4$/)
-  await expect.poll(() => finishedSearches, { timeout: 10_000 }).toBeGreaterThan(before)
+  await expect(lines).toHaveCount(3, { timeout: 10_000 })
+})
+
+test('engine lines come back after another search replaced theirs', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('gr.settings', JSON.stringify({ showEngineLines: true }))
+    // Let the search for the lines use its full 3 s, so that it is still running when replaced.
+    const post = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (message: unknown) {
+      post.call(this, typeof message === 'string'
+        ? message.replace('go depth 15 movetime 3000 searchmoves', 'go depth 99 movetime 3000 searchmoves')
+        : message)
+    }
+  })
+  await openReview(page, 'sonderzuege-remis', 3)
+  const openAnalysis = async () => {
+    await page.getByRole('button', { name: 'Back to summary' }).click()
+    await page.getByRole('button', { name: 'Load another game' }).click()
+  }
+  const lines = page.locator('.font-mono > .cursor-default')
+  await openAnalysis()
+  await expect(lines).toHaveCount(3, { timeout: 10_000 })
+
+  // The search for move 2 starts, and Explain replaces it.
+  await page.keyboard.press('ArrowLeft')
+  await expect(page).toHaveURL(/move=2$/)
+  await page.getByRole('button', { name: 'Back to Game Review' }).click()
+  await page.getByRole('button', { name: 'Start Review' }).click()
+  await expect(page).toHaveURL(/move=1$/)
+  await page.getByRole('button', { name: 'Explain' }).click()
+  await page.getByRole('button', { name: 'Got it!' }).click()
+
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/move=2$/)
+  await openAnalysis()
+  await expect(lines).toHaveCount(3, { timeout: 10_000 })
 })
 
 test('autoplay waits while a move is retried', async ({ page }) => {

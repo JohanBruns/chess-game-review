@@ -2,9 +2,10 @@ import type { MoveClass } from './classify'
 
 // Display order for the SummaryCard classification table, matching a live chess.com Game
 // Review (2026-07-08 checkpoint, game 171190174548). Forced is our own proprietary class
-// (no chess.com equivalent) and is intentionally excluded.
+// (no chess.com equivalent): it comes last and only shows in the expanded table, so that the rows
+// add up to all moves.
 export const CLASS_DISPLAY_ORDER: MoveClass[] = [
-  'Brilliant', 'Great', 'Book', 'Best', 'Excellent', 'Good', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder',
+  'Brilliant', 'Great', 'Book', 'Best', 'Excellent', 'Good', 'Inaccuracy', 'Mistake', 'Miss', 'Blunder', 'Forced',
 ]
 
 export const CLASS_ICON: Record<MoveClass, string> = {

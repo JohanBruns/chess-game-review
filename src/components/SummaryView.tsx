@@ -120,8 +120,9 @@ export function SummaryView({
         // A Brilliant is worth showing whenever there is one.
         (cls === 'Brilliant' && whiteSummary.classificationCounts[cls] + blackSummary.classificationCounts[cls] > 0),
       )
-  const bestAccuracy = Math.max(whiteSummary.accuracy ?? 0, blackSummary.accuracy ?? 0)
-  const celebrate = bestAccuracy >= CELEBRATION_ACCURACY
+  // Like the headline: with a known user side only that side's game is celebrated.
+  const celebrated = userSide ? [userSide === 'white' ? whiteSummary : blackSummary] : [whiteSummary, blackSummary]
+  const celebrate = celebrated.some(s => (s.accuracy ?? 0) >= CELEBRATION_ACCURACY)
 
   return (
     <div className="relative flex flex-col h-full overflow-hidden animate-chapter-fade-in">
@@ -165,8 +166,8 @@ export function SummaryView({
           <GridRow
             className="pt-2"
             label=""
-            left={<span className="text-[13px] font-bold text-white truncate">{whiteName}</span>}
-            right={<span className="text-[13px] font-bold text-white truncate">{blackName}</span>}
+            left={<span className="px-1 text-[13px] font-bold text-white truncate">{whiteName}</span>}
+            right={<span className="px-1 text-[13px] font-bold text-white truncate">{blackName}</span>}
           />
           <GridRow
             className="pt-2"

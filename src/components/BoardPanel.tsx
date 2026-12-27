@@ -152,7 +152,9 @@ export function BoardPanel({
         result.push({ startSquare: a.from, endSquare: a.to, color: a.color })
       }
     }
-    return result
+    // react-chessboard keys arrows by their squares, so two on the same squares (a coach phrase
+    // pointing at the best move) clash. Keep the last one, which was drawn on top.
+    return [...new Map(result.map(a => [`${a.startSquare}${a.endSquare}`, a])).values()]
   }, [bestMoveArrow, extraArrows])
 
   const badge =
@@ -210,16 +212,17 @@ export function BoardPanel({
         }}
       />
       {badge && (
-        <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute inset-0 pointer-events-none max-md:[--badge-inset:2.5%]">
           <img
             key={`${badge.src}-${lastMoveTo}`}
             src={badge.src}
             alt={classification}
             // ~40% of a square (measured off a live chess.com review) → 5% of the board width;
             // centered on the target square's top-right corner so it spills slightly past the edge.
+            // On phones that edge is the screen's: --badge-inset (half a badge) keeps it inside.
             className="absolute w-[5%] aspect-square drop-shadow-lg animate-badge-pop-in"
             style={{
-              left: `${badge.left}%`,
+              left: `min(${badge.left}%, 100% - var(--badge-inset, 0%))`,
               top:  `${badge.top}%`,
               transform: 'translate(-50%, -50%)',
             }}
@@ -243,7 +246,7 @@ export function BoardPanel({
         </div>
       )}
       {resultBadgePos && (
-        <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute inset-0 pointer-events-none max-md:[--badge-inset:3%]">
           <img
             key={`${resultBadgePos.src}-${resultBadge!.square}`}
             src={resultBadgePos.src}
@@ -251,7 +254,7 @@ export function BoardPanel({
             // Slightly larger than the classification badge, same corner-anchored scaling.
             className="absolute w-[6%] aspect-square drop-shadow-lg animate-badge-pop-in"
             style={{
-              left: `${resultBadgePos.left}%`,
+              left: `min(${resultBadgePos.left}%, 100% - var(--badge-inset, 0%))`,
               top:  `${resultBadgePos.top}%`,
               transform: 'translate(-50%, -50%)',
             }}

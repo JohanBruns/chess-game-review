@@ -11,6 +11,8 @@ export interface PlayoutView {
   gameOver: boolean
   // One-line outcome once the game ends (checkmate/draw), null while playing.
   resultText: string | null
+  // The final position's eval (White's view, ±10000 = mate), null while playing.
+  finalCp: number | null
   lastMove: { from: string; to: string } | null
   // Half-moves played since practice started (both sides), for the "move N" status line.
   moveCount: number
@@ -67,6 +69,7 @@ export function usePlayout(requestPlayMove: (fen: string, movetimeMs?: number) =
   const moveCount = game?.moves.length ?? 0
   const gameOver = chess?.isGameOver() ?? false
   const resultText = chess ? outcome(chess, userColor) : null
+  const finalCp = !chess || !gameOver ? null : !chess.isCheckmate() ? 0 : chess.turn() === 'w' ? -10000 : 10000
   const isUserTurn = active && !gameOver && chess!.turn() === userColor
   // Derived, not stored: whenever it's the engine's turn and the game isn't over, the reply
   // effect below is (or is about to be) running. Deriving it avoids a synchronous setState.
@@ -132,6 +135,7 @@ export function usePlayout(requestPlayMove: (fen: string, movetimeMs?: number) =
     engineThinking,
     gameOver,
     resultText,
+    finalCp,
     lastMove,
     moveCount,
     start,

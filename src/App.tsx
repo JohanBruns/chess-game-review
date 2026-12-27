@@ -239,7 +239,7 @@ function App() {
   // squares/arrows on the board; clicking pins it. Hover wins over pin while both are set.
   const [hoveredHighlight, setHoveredHighlight] = useState<ThemeHighlight | null>(null)
   const [pinnedHighlight, setPinnedHighlight] = useState<ThemeHighlight | null>(null)
-  const [orientation, setOrientation] = useState<'white' | 'black'>('white')
+  const [orientation, setOrientation] = useState<'white' | 'black'>(settings.reviewAs === 'black' ? 'black' : 'white')
   const handleFlip = useCallback(() => setOrientation(o => (o === 'white' ? 'black' : 'white')), [])
   // Autoplay: settings.autoplay makes every review start playing by itself. The Play button and the
   // end of the game only override it (null = follow the setting) until the next review or game, or
@@ -364,7 +364,10 @@ function App() {
     return getBestMoveArrow(fens[retryMoveIndex], bestSan) ?? undefined
   }, [retryMoveIndex, attemptResult, evalResults, fens])
 
+  // The ply the retry was started from, to go back to on exit.
+  const retryReturnPlyRef = useRef(0)
   const handleRetry = useCallback((moveIndex: number) => {
+    if (retryMoveIndex === null) retryReturnPlyRef.current = currentPly
     setRetryMoveIndex(moveIndex)
     setTrialFen(null)
     setAttemptResult(null)
@@ -372,7 +375,7 @@ function App() {
     // change doesn't end a running explain/best preview.
     setReviewSub('idle')
     goToPly(moveIndex)
-  }, [goToPly])
+  }, [goToPly, retryMoveIndex, currentPly])
 
   const handleTrialDrop = useCallback((from: string, to: string): boolean => {
     if (retryMoveIndex === null) return false
@@ -393,7 +396,8 @@ function App() {
     setRetryMoveIndex(null)
     setTrialFen(null)
     setAttemptResult(null)
-  }, [])
+    goToPly(retryReturnPlyRef.current)
+  }, [goToPly])
 
   // Sound effects
   const captureAudioRef = useRef<HTMLAudioElement | null>(null)
@@ -567,19 +571,19 @@ function App() {
   // positions whose class depends on it, the second — when the lines panel is open on a
   // position short of three lines, one search over the other moves fills them in. The
   // requested-set guards against re-firing where there is nothing to add (fewer than three
-  // legal moves).
+  // legal moves); a search that another one replaced (Explain, Practice) may be asked for again.
   const refineRequestedRef = useRef<Set<number>>(new Set())
   useEffect(() => {
     refineRequestedRef.current.clear()
   }, [fens, isAnalyzing])
   useEffect(() => {
-    if (!settings.showEngineLines || isAnalyzing || isEvaluating) return
+    if (!settings.showEngineLines || sidebarView !== 'setup' || isAnalyzing || isEvaluating) return
     const stored = evalResults[currentPly]
     if (!stored || stored.thirdBestMoveSan != null) return
     if (refineRequestedRef.current.has(currentPly)) return
     refineRequestedRef.current.add(currentPly)
-    refinePosition(currentPly, fens[currentPly])
-  }, [settings.showEngineLines, isAnalyzing, isEvaluating, evalResults, currentPly, fens, refinePosition])
+    refinePosition(currentPly, fens[currentPly], () => refineRequestedRef.current.delete(currentPly))
+  }, [settings.showEngineLines, sidebarView, isAnalyzing, isEvaluating, evalResults, currentPly, fens, refinePosition])
 
   // Entering/stepping the explain line also live-evaluates the shown PV position on the
   // (otherwise idle) primary worker, so the eval bar tracks what's on the board instead of
@@ -1059,7 +1063,7 @@ function App() {
     extraSquares: extraSquareHighlights,
     onRetryDrop: handleTrialDrop,
     playout: playout.active && playout.fen
-      ? { fen: playout.fen, lastMove: playout.lastMove, isUserTurn: playout.isUserTurn, onDrop: playout.applyUserMove }
+      ? { fen: playout.fen, finalCp: playout.finalCp, lastMove: playout.lastMove, isUserTurn: playout.isUserTurn, onDrop: playout.applyUserMove }
       : null,
     puzzle: puzzles.active && puzzles.current
       ? {
@@ -1282,8 +1286,9 @@ function App() {
             <div className={`flex self-stretch ${inReview ? 'max-md:hidden' : ''}`}>
               <EvalBar evalResult={boardView.evalResult} orientation={orientation} />
             </div>
+            {/* touch-pan-y: a long swipe to the right would also trigger the browser's own "back". */}
             <div
-              className={`flex-1 min-w-0 aspect-square md:flex-initial md:ml-2.5 md:h-full ${inReview ? 'ml-0' : 'ml-[9px]'}`}
+              className={`flex-1 min-w-0 aspect-square touch-pan-y touch-pinch-zoom md:flex-initial md:ml-2.5 md:h-full ${inReview ? 'ml-0' : 'ml-[9px]'}`}
               {...boardSwipe}
             >
               {!boardHidden && (
