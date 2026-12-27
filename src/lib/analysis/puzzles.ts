@@ -2,6 +2,7 @@
 // (scripts/captureParityFixtures.ts), without a bundler to resolve them.
 import type { EvalResult } from '../engine/uci.ts'
 import type { MoveAnalysis, MoveClass } from './classify.ts'
+import { isWhiteMove } from './side.ts'
 
 export interface Puzzle {
   // 0-based index into moves/fens/moveAnalyses of the mistake this puzzle is built from.
@@ -30,10 +31,10 @@ export const PUZZLE_GAP_MIN = 100
 // position has a clearly-best reply (best vs. second-best gap >= gapMinCp). Returned in game order;
 // each puzzle drills the position BEFORE the mistake. Pure — no engine calls at solve time, since
 // the solution (bestSan) is already known from the batch analysis.
-// `side` restricts the puzzles to one player's own mistakes (moveIndex parity: even = White,
-// matching classify.ts's playerAccuracy split) — "learn from YOUR errors", not the opponent's.
+// `side` restricts the puzzles to one player's own mistakes — "learn from YOUR errors", not the
+// opponent's.
 export function extractPuzzles(
-  moves: { san: string }[],
+  moves: { san: string; color?: 'w' | 'b' }[],
   fens: string[],
   evalResults: (EvalResult | null)[],
   moveAnalyses: MoveAnalysis[],
@@ -47,7 +48,8 @@ export function extractPuzzles(
   for (const analysis of moveAnalyses) {
     const i = analysis.moveIndex
     if (!classes.has(analysis.classification)) continue
-    if (side && (i % 2 === 0) !== (side === 'white')) continue
+    const isWhite = isWhiteMove(i, moves[i]?.color)
+    if (side && isWhite !== (side === 'white')) continue
 
     // Eval of the position BEFORE the move (fens[i]) carries that position's best/second-best.
     const ev = evalResults[i]
@@ -61,11 +63,11 @@ export function extractPuzzles(
     if (bestSan == null || bestSan === playedSan) continue
 
     // Uniqueness gate: the best move must beat the second-best by gapMinCp from the mover's
-    // view (cp values are White-absolute; even plies are White's, as for `side` above). A second
-    // line rated above the best one — a mate only the second-line search found, see uci.ts
-    // cappedAtBest — fails it like any other position with more than one solution.
+    // view (cp values are White-absolute). A second line rated above the best one — a mate only
+    // the second-line search found, see uci.ts cappedAtBest — fails it like any other position
+    // with more than one solution.
     if (ev.cp == null || ev.secondBestCp == null) continue
-    const moverSign = i % 2 === 0 ? 1 : -1
+    const moverSign = isWhite ? 1 : -1
     if (moverSign * (ev.cp - ev.secondBestCp) < gapMinCp) continue
 
     puzzles.push({ moveIndex: i, fenBefore, bestSan, playedSan, classification: analysis.classification })

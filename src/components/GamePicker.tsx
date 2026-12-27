@@ -1,13 +1,21 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { PgnInput } from './PgnInput'
 import { readStorage, writeStorage, USERNAME_KEY } from '../lib/storage'
-import { containsGame, fetchRecentGames, type ChessComGame } from '../lib/chesscom'
+import { useLatestRequest } from '../hooks/useLatestRequest'
+import { containsGame, fetchRecentGames, RecentGamesError, type ChessComGame } from '../lib/chesscom'
 
 interface GamePickerProps {
   // side is the color `username` played in the selected game, when known (chess.com game
   // selection) — lets the caller orient the board with the reviewed player at the bottom.
-  onLoad: (pgn: string, side?: 'white' | 'black') => void
+  // note names the game that was picked for the user ("Analyze last game"); see `note` below.
+  onLoad: (pgn: string, side?: 'white' | 'black', note?: string) => void
+  // Call before looking up a game to load: the returned check is false once another game was
+  // loaded meanwhile, by whatever way.
+  watchLoads: () => () => boolean
   error: string | null
+  // The note the game on the board was loaded with. The parent keeps it: a cached analysis opens
+  // the summary, which replaces this picker, right away.
+  note: string | null
   // A chess.com game link is being resolved to a PGN (see App's handleLoadInput).
   loading?: boolean
   initialUsername?: string | null
@@ -15,6 +23,12 @@ interface GamePickerProps {
   // The main action, drawn above the loading controls. Gets the "newest game" load, whose result
   // says whether a game was loaded.
   renderPrimary: (lastGame: { load: () => Promise<boolean>; available: boolean }) => React.ReactNode
+}
+
+const NO_GAMES = 'No games found for this month or last month.'
+
+function fetchErrorText(e: unknown): string {
+  return e instanceof RecentGamesError ? e.message : 'Failed to load games.'
 }
 
 const TIME_ICON: Record<string, string> = {
@@ -49,7 +63,7 @@ function formatDateTime(ts: number): string {
 // navigator.clipboard is undefined outside secure contexts (e.g. the dev server over the LAN).
 const canReadClipboard = typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
 
-export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch, renderPrimary }: GamePickerProps) {
+export function GamePicker({ onLoad, watchLoads, error, note, loading, initialUsername, autoFetch, renderPrimary }: GamePickerProps) {
   const [username, setUsername] = useState<string>(
     () => readStorage(USERNAME_KEY) ?? '',
   )
@@ -58,7 +72,6 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
   const [showDropdown, setShowDropdown] = useState(false)
   const [showManual, setShowManual] = useState(false)
   const [fetchError, setFetchError] = useState<string | null>(null)
-  const [lastGameNote, setLastGameNote] = useState<string | null>(null)
 
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -72,77 +85,90 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
 
+  // Phone keyboards like to add a space after the name.
+  const playerName = username.trim()
+  const startRequest = useLatestRequest()
+
   const handleUsernameChange = (val: string) => {
     setUsername(val)
     writeStorage(USERNAME_KEY, val)
+    if (val.trim() === playerName) return
+    // The list, shown or still on its way, belongs to the previous name.
+    startRequest()
+    setIsLoading(false)
+    setGames([])
+    setShowDropdown(false)
   }
 
   const handleFetch = useCallback(async () => {
-    if (!username.trim()) return
+    if (!playerName) return
+    const isCurrent = startRequest()
     setIsLoading(true)
     setFetchError(null)
-    setLastGameNote(null)
     setShowDropdown(false)
     try {
-      const result = await fetchRecentGames(username.trim())
+      const result = await fetchRecentGames(playerName)
+      if (!isCurrent()) return
       if (result.length === 0) {
-        setFetchError('No games found.')
+        setFetchError(NO_GAMES)
       } else {
         setGames(result)
         setShowDropdown(true)
       }
-    } catch {
-      setFetchError('Failed to load games.')
+    } catch (e) {
+      if (isCurrent()) setFetchError(fetchErrorText(e))
     } finally {
-      setIsLoading(false)
+      if (isCurrent()) setIsLoading(false)
     }
-  }, [username])
+  }, [playerName, startRequest])
 
   // Every load goes through here so an error from an earlier attempt can't sit above a game that
   // loaded fine.
-  const load = (pgn: string, side?: 'white' | 'black') => {
+  const load = (pgn: string, side?: 'white' | 'black', note?: string) => {
     setFetchError(null)
-    setLastGameNote(null)
     setShowDropdown(false)
-    onLoad(pgn, side)
+    onLoad(pgn, side, note)
   }
 
   const handleSelectGame = (game: ChessComGame) => {
-    const isWhite = game.white.username.toLowerCase() === username.trim().toLowerCase()
+    const isWhite = game.white.username.toLowerCase() === playerName.toLowerCase()
     load(game.pgn, isWhite ? 'white' : 'black')
   }
 
   const handleLastGame = async () => {
+    const isCurrent = startRequest()
+    const nothingLoaded = watchLoads()
+    const isWanted = () => isCurrent() && nothingLoaded()
     setIsLoading(true)
     setFetchError(null)
-    setLastGameNote(null)
     setShowDropdown(false)
     try {
-      const [latest] = await fetchRecentGames(username.trim())
+      const [latest] = await fetchRecentGames(playerName)
+      if (!isWanted()) return false
       if (!latest) {
-        setFetchError('No games found.')
+        setFetchError(NO_GAMES)
         return false
       }
-      handleSelectGame(latest)
       // The archive can lag behind a game that just ended, so this may be the one before it —
       // name the game rather than let that pass unnoticed.
-      const isWhite = latest.white.username.toLowerCase() === username.trim().toLowerCase()
+      const isWhite = latest.white.username.toLowerCase() === playerName.toLowerCase()
       const opponent = isWhite ? latest.black : latest.white
-      setLastGameNote(
+      load(
+        latest.pgn,
+        isWhite ? 'white' : 'black',
         `Loaded vs. ${opponent.username}, ${formatDateTime(latest.end_time)}. Just finished a game? chess.com can take a few minutes to list it.`,
       )
       return true
-    } catch {
-      setFetchError('Failed to load games.')
+    } catch (e) {
+      if (isWanted()) setFetchError(fetchErrorText(e))
       return false
     } finally {
-      setIsLoading(false)
+      if (isCurrent()) setIsLoading(false)
     }
   }
 
   const handlePaste = async () => {
     setFetchError(null)
-    setLastGameNote(null)
     setShowDropdown(false)
     let text: string
     try {
@@ -169,21 +195,27 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
 
   const autoFetchedRef = useRef(false)
   useEffect(() => {
-    if (autoFetch && !autoFetchedRef.current && username.trim()) {
+    if (autoFetch && !autoFetchedRef.current && playerName) {
       autoFetchedRef.current = true
       handleFetch()
     }
-  }, [autoFetch, username, handleFetch])
+  }, [autoFetch, playerName, handleFetch])
 
   const displayError = fetchError ?? error
   const busy = isLoading || !!loading
+
+  // On a low phone the message appears behind the bottom bar.
+  const errorRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    errorRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [displayError])
 
   // Lives at the top of the sidebar's setup chapter (chess.com has no top bar — the page is just
   // board + sidebar), so the controls stack vertically in the sidebar's width. The username comes
   // last: it's typed once and then saved.
   return (
     <div ref={containerRef} className="relative shrink-0 flex flex-col gap-2 p-4 pb-3">
-      {renderPrimary({ load: handleLastGame, available: !!username.trim() && !busy })}
+      {renderPrimary({ load: handleLastGame, available: !!playerName && !busy })}
       <div className="relative">
         <div className="flex gap-2">
           {canReadClipboard && (
@@ -197,7 +229,7 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
           )}
           <button
             className="cc-btn-secondary flex-1 h-10 rounded-[5px] text-sm font-semibold disabled:opacity-40 whitespace-nowrap"
-            disabled={!username.trim() || busy}
+            disabled={!playerName || busy}
             onClick={handleFetch}
           >
             {isLoading ? 'Loading…' : 'Recent Games ▾'}
@@ -217,9 +249,9 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
         {showDropdown && games.length > 0 && (
           <div className="absolute top-full mt-1 left-0 right-0 z-50 bg-[#262421] rounded-[5px] border border-white/10 shadow-xl max-h-80 overflow-y-auto">
             {games.map(game => {
-              const isWhite = game.white.username.toLowerCase() === username.toLowerCase()
+              const isWhite = game.white.username.toLowerCase() === playerName.toLowerCase()
               const opponent = isWhite ? game.black : game.white
-              const result = getResult(game, username)
+              const result = getResult(game, playerName)
               const resultCls =
                 result === 'W' ? 'bg-cc-green text-white' :
                 result === 'L' ? 'bg-cc-red text-white'    :
@@ -267,13 +299,13 @@ export function GamePicker({ onLoad, error, loading, initialUsername, autoFetch,
       {loading ? (
         <span className="text-white/72 text-xs">Loading game from chess.com…</span>
       ) : displayError ? (
-        <span className="text-cc-red text-xs">{displayError}</span>
-      ) : lastGameNote && (
-        <span className="text-white/72 text-xs">{lastGameNote}</span>
+        <span ref={errorRef} className="text-cc-red text-xs max-md:scroll-mb-[calc(57px+env(safe-area-inset-bottom))]">{displayError}</span>
+      ) : note && (
+        <span className="text-white/72 text-xs">{note}</span>
       )}
 
       {/* ── Manual PGN fallback ── */}
-      {showManual && <PgnInput onLoad={load} error={null} />}
+      {showManual && <PgnInput onLoad={pgn => load(pgn)} error={null} />}
     </div>
   )
 }

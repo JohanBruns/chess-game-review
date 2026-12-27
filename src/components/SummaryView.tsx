@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import type { Move } from 'chess.js'
 import type { GameSummary, PhaseGrade } from '../lib/analysis/summary'
 import type { MoveClass } from '../lib/analysis/classify'
+import type { Opening } from '../lib/analysis/openings'
 import { CLASS_ICON, CLASS_DISPLAY_ORDER } from '../lib/analysis/classIcons'
 import { classTextColor } from '../lib/analysis/classColors'
 import { summaryHeadline } from '../lib/analysis/review'
@@ -10,6 +12,7 @@ import { usePlayerAvatar } from '../hooks/usePlayerAvatar'
 import { LazyEvalGraph } from './LazyEvalGraph'
 import { SidebarHeader } from './SidebarHeader'
 import { CoachSpeech } from './CoachSpeech'
+import { OpeningBadge } from './OpeningBadge'
 import { IconChevronDown, IconChevronUp, IconClose, IconPlus, IconPuzzle, PawnAvatar } from './icons'
 
 // Accuracy threshold for the confetti celebration burst — matches chess.com's "excellent game"
@@ -31,6 +34,9 @@ interface SummaryViewProps {
   blackName: string
   whiteSummary: GameSummary
   blackSummary: GameSummary
+  // The color the user played, when known.
+  userSide: 'white' | 'black' | null
+  moves: Move[]
   evalResults: (EvalResult | null)[]
   moveAnalyses: MoveAnalysis[] | null
   currentPly: number
@@ -45,6 +51,9 @@ interface SummaryViewProps {
   onStartPuzzles: () => void
   // The game's winner (PGN Result header) — chess.com frames the winner's avatar in green.
   winner: 'white' | 'black' | null
+  // Which game "Analyze last game" picked (GamePicker's note), if that's how it was loaded.
+  note: string | null
+  opening: Opening | null
   // Phones: the gear menu in the header's right slot (the summary has the screen to itself there,
   // without the footer that otherwise holds it).
   phoneMenu?: React.ReactNode
@@ -86,6 +95,8 @@ export function SummaryView({
   blackName,
   whiteSummary,
   blackSummary,
+  userSide,
+  moves,
   evalResults,
   moveAnalyses,
   currentPly,
@@ -95,6 +106,8 @@ export function SummaryView({
   puzzleCount,
   onStartPuzzles,
   winner,
+  note,
+  opening,
   phoneMenu,
 }: SummaryViewProps) {
   // Collapsed by default, like chess.com (checked live 2026-11-08): only the rows that tell the
@@ -107,8 +120,9 @@ export function SummaryView({
         // A Brilliant is worth showing whenever there is one.
         (cls === 'Brilliant' && whiteSummary.classificationCounts[cls] + blackSummary.classificationCounts[cls] > 0),
       )
-  const bestAccuracy = Math.max(whiteSummary.accuracy ?? 0, blackSummary.accuracy ?? 0)
-  const celebrate = bestAccuracy >= CELEBRATION_ACCURACY
+  // Like the headline: with a known user side only that side's game is celebrated.
+  const celebrated = userSide ? [userSide === 'white' ? whiteSummary : blackSummary] : [whiteSummary, blackSummary]
+  const celebrate = celebrated.some(s => (s.accuracy ?? 0) >= CELEBRATION_ACCURACY)
 
   return (
     <div className="relative flex flex-col h-full overflow-hidden animate-chapter-fade-in">
@@ -134,23 +148,26 @@ export function SummaryView({
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="p-4 pb-2 md:p-6 md:pb-2">
           <div className="mb-4">
-            <CoachSpeech align="bottom">{summaryHeadline(whiteSummary, blackSummary)}</CoachSpeech>
+            <CoachSpeech align="bottom">{summaryHeadline(whiteSummary, blackSummary, userSide)}</CoachSpeech>
           </div>
+          {note && <p className="mb-4 text-white/72 text-xs">{note}</p>}
 
           <div>
             <LazyEvalGraph
+              moves={moves}
               evalResults={evalResults}
               currentPly={currentPly}
               onSelectPly={onSelectPly}
               moveAnalyses={moveAnalyses}
             />
           </div>
+          <OpeningBadge opening={opening} className="pt-2 text-center" />
 
           <GridRow
             className="pt-2"
             label=""
-            left={<span className="text-[13px] font-bold text-white truncate">{whiteName}</span>}
-            right={<span className="text-[13px] font-bold text-white truncate">{blackName}</span>}
+            left={<span className="px-1 text-[13px] font-bold text-white truncate">{whiteName}</span>}
+            right={<span className="px-1 text-[13px] font-bold text-white truncate">{blackName}</span>}
           />
           <GridRow
             className="pt-2"

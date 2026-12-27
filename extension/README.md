@@ -28,7 +28,7 @@ The content script runs on all of chess.com (games played under `/play/online` s
 - **Game-over modal** — replaces the coach speech bubble (`.game-over-coach-speech-slot-component`). The bubble is only hidden once our button is in the slot, so if chess.com renames the class, their modal simply stays as it was.
 - **Sidebar** — above the move navigation controls (`.game-buttons-container-component`), so finished/older games can be opened after the modal is closed.
 
-No button is shown — and the popup refuses too — while the game is still being played (resign/draw/abort controls visible): engine analysis during a game breaks chess.com's fair-play rules.
+No button is shown — and the popup refuses too — while the game is still being played (resign/draw/abort controls visible): engine analysis during a game breaks chess.com's fair-play rules. If those controls are not recognized, a button may show, but the click is refused as soon as chess.com's game data says the game is not over.
 
 Clicking it does the same as the popup; the tab is opened by `background.js` (no popup-blocker issues after the async PGN fetch). App-URL and username are set in the popup and stored in `chrome.storage.sync`, shared with the in-page buttons.
 
@@ -42,6 +42,6 @@ After updating the extension: reload it in `chrome://extensions` **and** reload 
 
 ## Known Limitations
 
-- URL length limit: ~8000 characters. Very long games (500+ moves) may exceed this.
+- URL length limit: ~8000 characters. Long games (from about 80 moves) are sent without their clock times, so the app shows no move times for them. Very long games (from about 350 moves) do not fit at all and are refused with a message; the exact limits depend on the game's header data.
 - chess.com occasionally changes its internal page structure → strategy 1 can break temporarily as a result.
-- Only works for finished games; ongoing live games can be fetched via the callback endpoint.
+- Only works for finished games. A game still being played is refused, also when chess.com's answer does not clearly say that it is over.

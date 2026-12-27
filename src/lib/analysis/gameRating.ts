@@ -1,4 +1,5 @@
 import type { MoveAnalysis } from './classify'
+import { isWhiteMove } from './side'
 
 export interface GameRatingInput {
   analyses: MoveAnalysis[]
@@ -126,7 +127,7 @@ export function estimateGameRating(input: GameRatingInput): number | null {
   if (accuracy == null) return null
 
   const playerMoves = analyses.filter(a =>
-    (player === 'white' ? a.moveIndex % 2 === 0 : a.moveIndex % 2 !== 0) &&
+    isWhiteMove(a.moveIndex, a.color) === (player === 'white') &&
     a.classification !== 'Book' && a.classification !== 'Forced',
   )
 

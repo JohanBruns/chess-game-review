@@ -91,9 +91,41 @@ describe('fetchRecentGames', () => {
     expect((await fetchRecentGames('alice')).map(g => g.end_time)).toEqual([100])
   })
 
-  it('returns nothing for an unknown player', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
-    expect(await fetchRecentGames('nobody')).toEqual([])
+  // The monthly archives answer with `months` (null: network failure), the profile with `profile`.
+  function stubChessCom(months: (number | null)[], profile: number | null) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const status = url.includes('/games/') ? months.shift() ?? null : profile
+      if (status === null) throw new TypeError('Failed to fetch')
+      return new Response('{"games":[]}', { status })
+    }))
+  }
+
+  it('names an unknown player', async () => {
+    stubChessCom([404, 404], 404)
+    await expect(fetchRecentGames('nobody')).rejects.toThrow('no player named “nobody”')
+  })
+
+  it('returns nothing for a player without games in these months', async () => {
+    stubChessCom([200, 200], null)
+    expect(await fetchRecentGames('alice')).toEqual([])
+    stubChessCom([404, 200], null)
+    expect(await fetchRecentGames('alice')).toEqual([])
+    // Both months missing, but the profile is there.
+    stubChessCom([404, 404], 200)
+    expect(await fetchRecentGames('alice')).toEqual([])
+  })
+
+  it.each([
+    ['offline', [null, null], null],
+    ['blocked', [403, 403], 403],
+    ['server error', [500, 500], 200],
+    ['one month failed, the other has no games', [200, 429], 200],
+    ['one month failed, the other is missing', [404, null], 200],
+    ['archives missing, profile blocked', [404, 404], 403],
+    ['archives missing, then offline', [404, 404], null],
+  ])('says chess.com cannot be reached: %s', async (_name, months, profile) => {
+    stubChessCom(months, profile)
+    await expect(fetchRecentGames('alice')).rejects.toThrow('Could not reach chess.com')
   })
 })
 
@@ -170,6 +202,13 @@ describe('fetchSharedGamePgn', () => {
     expect(await fetchSharedGamePgn(shared, 'JOJO2GO')).toBe('[Event "x"]\n\n1. e4 e5 *')
     // jojo2go's three months, then RiCk's first month; the saved username duplicates jojo2go.
     expect(urls.filter(u => u.includes('/player/jojo2go/'))).toHaveLength(3)
+  })
+
+  it('says that a game is still running and does not search the archives', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 409 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(fetchSharedGamePgn(shared, null)).rejects.toThrow('still being played')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('returns null when nothing finds the game', async () => {

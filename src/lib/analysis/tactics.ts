@@ -12,6 +12,7 @@ export interface ThemeHighlight {
 }
 
 export type ThemeKind =
+  | 'checkmate'
   | 'allowsMate'
   | 'missedMate'
   | 'mateThreat'
@@ -34,7 +35,7 @@ const PIECE_NAME: Record<string, string> = {
 // Highest → lowest coach priority. Mate facts dominate, then material (hanging), then
 // initiative (fork, single attack). detectThemes returns at most the top two.
 const PRIORITY: ThemeKind[] = [
-  'allowsMate', 'missedMate', 'mateThreat', 'missedWin', 'hangingPiece', 'fork', 'attacksHigherValue',
+  'checkmate', 'allowsMate', 'missedMate', 'mateThreat', 'missedWin', 'hangingPiece', 'fork', 'attacksHigherValue',
 ]
 
 const HANGING_MIN = 2   // pawn units the opponent must win on a square for it to count as "hanging"
@@ -65,6 +66,15 @@ export function detectThemes(
   bestPreview: BestPreview | null,
 ): TacticalTheme[] {
   if (!move.color || !move.after) return []
+  // Checkmate ends the game: nothing else about the move matters (and the engine gives the mated
+  // position no mate distance to go by).
+  if (move.san.endsWith('#')) {
+    return [{
+      kind: 'checkmate',
+      description: 'it is checkmate',
+      highlight: { squares: [], arrows: [{ from: move.from, to: move.to }] },
+    }]
+  }
   const isWhite = move.color === 'w'
   const themes: TacticalTheme[] = []
 
@@ -74,8 +84,8 @@ export function detectThemes(
     ? { from: bestPreview.from, to: bestPreview.to }
     : null
 
-  // allowsMate — the played move walks into a forced mate against the mover.
-  if (mateAfter !== null && mateAfter < 0) {
+  // allowsMate — the played move walks into a forced mate against the mover that wasn't there before.
+  if (mateAfter !== null && mateAfter < 0 && !(mateBefore !== null && mateBefore < 0)) {
     themes.push({
       kind: 'allowsMate',
       description: 'it allows a forced mate',
@@ -87,7 +97,9 @@ export function detectThemes(
   if (mateBefore !== null && mateBefore > 0 && !(mateAfter !== null && mateAfter > 0)) {
     themes.push({
       kind: 'missedMate',
-      description: bestPreview ? `${bestPreview.san} was checkmate` : 'a forced mate was missed',
+      description: !bestPreview ? 'a forced mate was missed'
+        : bestPreview.san.endsWith('#') ? `${bestPreview.san} was checkmate`
+        : `${bestPreview.san} would have forced mate in ${mateBefore}`,
       highlight: { squares: bestArrow ? [bestArrow.from, bestArrow.to] : [], arrows: bestArrow ? [bestArrow] : [] },
     })
   }
@@ -164,13 +176,14 @@ function biggestHangingPiece(move: Move): TacticalTheme | null {
 }
 
 // The just-moved piece attacks two winnable targets (a fork), or a single undefended
-// higher-value piece (a threat). "Winnable" = a bigger piece, or the enemy king (a check).
+// higher-value piece (a threat). "Winnable" = a bigger piece, or the enemy king (a check). A king
+// can only take what is undefended.
 function forkOrAttack(move: Move): TacticalTheme | null {
   if (!move.after || !move.to || !move.piece || !move.color) return null
   try {
     const chess = new Chess(move.after)
     const opp: Color = move.color === 'w' ? 'b' : 'w'
-    const movedVal = PIECE_VAL[move.piece] ?? 0
+    const movedVal = PIECE_VAL[move.promotion ?? move.piece] ?? 0
     const to = move.to as Square
     const { attacks } = getAttackArrows(move.after, to, move.color)
 
@@ -178,6 +191,7 @@ function forkOrAttack(move: Move): TacticalTheme | null {
     for (const s of attacks) {
       const p = chess.get(s)
       if (!p) continue
+      if (move.piece === 'k' && chess.attackers(s, opp).length > 0) continue
       if (p.type === 'k' || (PIECE_VAL[p.type] ?? 0) > movedVal) forkTargets.push(s)
     }
     if (forkTargets.length >= 2) {
@@ -212,6 +226,7 @@ function forkOrAttack(move: Move): TacticalTheme | null {
 
 function listTargets(chess: Chess, squares: Square[]): string {
   const names = squares.map(s => PIECE_NAME[chess.get(s)!.type])
+  if (names.length === 2 && names[0] === names[1]) return `two ${names[0]}s`
   if (names.length === 2) return `the ${names[0]} and ${names[1]}`
   return `${names.length} pieces`
 }

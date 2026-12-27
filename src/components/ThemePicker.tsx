@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useModalDialog } from '../hooks/useModalDialog'
 import { BOARD_THEMES, PIECE_THEMES } from '../lib/themes'
 
 interface ThemePickerProps {
@@ -22,25 +22,23 @@ export function ThemePicker({
   onSelectBoard,
   onSelectPiece,
 }: ThemePickerProps) {
-  // Close on Escape while the modal is open.
-  useEffect(() => {
-    if (!open) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') { e.preventDefault(); onClose() }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  const dialogRef = useModalDialog(open, onClose)
 
   if (!open) return null
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-center md:p-4"
-      onMouseDown={onClose}
+      // preventDefault: the press would otherwise take the focus from the button it returns to.
+      onMouseDown={e => { e.preventDefault(); onClose() }}
     >
       <div
-        className="w-full md:max-w-3xl max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-lg border border-cc-border bg-cc-panel shadow-2xl pb-[env(safe-area-inset-bottom)] md:pb-0 animate-sheet-up md:animate-none"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Board & Pieces"
+        tabIndex={-1}
+        className="w-full md:max-w-3xl max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-lg border border-cc-border bg-cc-panel shadow-2xl pb-[env(safe-area-inset-bottom)] md:pb-0 animate-sheet-up md:animate-none outline-none"
         onMouseDown={e => e.stopPropagation()}
       >
         {/* ── Header ── */}

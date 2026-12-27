@@ -3,7 +3,7 @@ import type { Move } from 'chess.js'
 import type { MoveAnalysis } from '../lib/analysis/classify'
 import { CLASS_ICON } from '../lib/analysis/classIcons'
 import { classTextColor } from '../lib/analysis/classColors'
-import { MARKED_CLASSES, splitSan } from '../lib/analysis/moveDisplay'
+import { MARKED_CLASSES, moveNumber, splitSan } from '../lib/analysis/moveDisplay'
 import { IconChevronLeft, IconChevronRight } from './icons'
 
 interface MoveStripProps {
@@ -54,6 +54,18 @@ export function MoveStrip({ moves, currentPly, onSelectPly, moveAnalyses, arrows
     if (!strip || userScrollRef.current) return
     centerActive(strip, activeRef.current, false)
   }, [currentPly, moves, moveAnalyses, hasArrows])
+
+  // A hidden strip (a phone held sideways shows the desktop layout) can't scroll: center the
+  // current move once it has a width again.
+  useEffect(() => {
+    const strip = stripRef.current
+    if (!strip) return
+    const observer = new ResizeObserver(() => {
+      if (strip.clientWidth > 0 && !userScrollRef.current) centerActive(strip, activeRef.current, false)
+    })
+    observer.observe(strip)
+    return () => observer.disconnect()
+  }, [hasArrows])
 
   useEffect(() => () => {
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
@@ -110,9 +122,9 @@ export function MoveStrip({ moves, currentPly, onSelectPly, moveAnalyses, arrows
         const { figurine, text } = splitSan(move.san)
         return (
           <span key={ply} className="shrink-0 flex items-center">
-            {i % 2 === 0 && (
+            {(move.color === 'w' || i === 0) && (
               <span className="ml-1.5 mr-0.5 text-[13px] font-semibold text-white/50 select-none">
-                {i / 2 + 1}.
+                {moveNumber(move)}{move.color === 'w' ? '.' : '…'}
               </span>
             )}
             <button

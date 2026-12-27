@@ -31,7 +31,7 @@ export function RetryPanel({
 
       {attempt !== null && attempt.isCorrect === true && (
         <div className="text-cc-green text-xs font-semibold">
-          ✓ Correct — {attempt.san} is the engine's top choice!
+          ✓ Correct — {attempt.san} is {attempt.san.endsWith('#') ? 'checkmate' : "the engine's top choice"}!
         </div>
       )}
 

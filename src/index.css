@@ -1,9 +1,22 @@
 @import "tailwindcss";
 
-/* `short:` = the side-by-side (md+) layout on a screen too flat for it, above all a phone held
-   sideways (844x390). The md layout is kept there (a full-width phone board would be far taller
-   than the screen) but packed tighter, so the board, the coach and the step buttons all fit. */
-@custom-variant short (@media (width >= 48rem) and (height < 32rem));
+/* `md:` = the side-by-side layout: from 48rem on, as in Tailwind, but also on every phone held
+   sideways (568x320 and up), where a full-width board would be far taller than the screen.
+   `max-md:` is its exact opposite. App.tsx repeats the `max-md` query. */
+@custom-variant md {
+  @media (width >= 48rem), ((width >= 35.5rem) and (height < 32rem)) {
+    @slot;
+  }
+}
+@custom-variant max-md {
+  @media (width < 35.5rem), ((width < 48rem) and (height >= 32rem)) {
+    @slot;
+  }
+}
+
+/* `short:` = the side-by-side (md) layout on a screen too flat for it, above all a phone held
+   sideways (844x390): packed tighter, so the board, the coach and the step buttons all fit. */
+@custom-variant short (@media (width >= 35.5rem) and (height < 32rem));
 
 @theme {
   --color-cc-bg: #302e2b;
@@ -143,18 +156,29 @@ body {
   --sidebar-w: clamp(300px, 20.8vw, 450px);
   --board: max(240px, min(calc(100dvh - 132px), calc(100vw - 104px - var(--sidebar-w))));
 }
-/* Phones (below Tailwind's md breakpoint) follow chess.com's mobile page instead (375x812):
+/* Phones (the `max-md:` variant above) follow chess.com's mobile page instead (375x812):
    a scrolling page with the board spanning the full width (sized by its own aspect ratio, so
    --board is unused there) above a full-width sidebar. */
-@media (max-width: 767.98px) {
+@media (width < 35.5rem), ((width < 48rem) and (height >= 32rem)) {
   .page-frame {
     --sidebar-w: 100%;
+  }
+}
+/* The guided review on a phone held upright: on a low screen the board gets narrower, so that the
+   move strip below it stays clear of the fixed bottom bar. 357px = everything around the board:
+   235 above it with a three-line coach comment,
+   10 gap + 40 strip, and the 72px bar. Never below 240px, like the desktop board. */
+@media (width < 30rem) {
+  .phone-review-board {
+    width: 100%;
+    max-width: max(240px, calc(100dvh - 357px - env(safe-area-inset-bottom)));
+    margin-inline: auto;
   }
 }
 /* Flat screens (the `short:` variant above): 8px page padding instead of 16, so the height
    left for the board is 100dvh - 16 - 2x40 player bars - 2x10 gaps = 100dvh - 116px, and the
    width beside it 16 + 30 + 10 + 32 = 88px plus the sidebar, which gets a bit more of the screen. */
-@media (min-width: 48rem) and (max-height: 31.99rem) {
+@media (width >= 35.5rem) and (height < 32rem) {
   .page-frame {
     --sidebar-w: clamp(280px, 40vw, 360px);
     --board: max(200px, min(calc(100dvh - 116px), calc(100vw - 88px - var(--sidebar-w))));

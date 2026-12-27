@@ -5,6 +5,20 @@
 // Responds with { game } — the callback JSON's game object, turned into a PGN client-side.
 // The chess.com app's share links (chess.com/game/{id}) don't say live or daily, so both are
 // tried when no type is given.
+// Answers 409 for a game that is still being played: engine analysis would break chess.com's
+// fair-play rules.
+
+interface CallbackGame {
+  moveList?: string
+  isFinished?: boolean
+  pgnHeaders?: { Result?: string }
+}
+
+// Without isFinished only a result proves that the game is over; when in doubt it counts as running.
+// Same rule as in extension/content.js.
+function isFinished(game: CallbackGame): boolean {
+  return game.isFinished ?? /^(1-0|0-1|1\/2-1\/2)$/.test(game.pgnHeaders?.Result ?? '')
+}
 
 export async function GET(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams
@@ -19,11 +33,11 @@ export async function GET(request: Request): Promise<Response> {
         headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (chess-game-review)' },
       })
       if (!res.ok) continue
-      const body = await res.json() as { game?: { moveList?: string; isFinished?: boolean } }
+      const body = await res.json() as { game?: CallbackGame }
       if (!body.game?.moveList) continue
-      // A finished game never changes — let the CDN keep it. A running one must stay fresh.
-      const cache = body.game.isFinished ? 'public, s-maxage=86400, max-age=3600' : 'no-store'
-      return json({ game: body.game }, 200, cache)
+      if (!isFinished(body.game)) return json({ error: 'game in progress' }, 409)
+      // A finished game never changes — let the CDN keep it.
+      return json({ game: body.game }, 200, 'public, s-maxage=86400, max-age=3600')
     } catch {
       // try the next type
     }
