@@ -1001,6 +1001,20 @@ function App() {
   // Mount-only (everything goes through refs): a re-run would count as a fresh start.
   }, [])
 
+  // Whether the focus was last moved with Tab rather than by a click. Own bookkeeping because
+  // browsers may switch :focus-visible on for a clicked button as soon as any key is pressed.
+  const tabFocusRef = useRef(false)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Tab') tabFocusRef.current = true }
+    const onPointerDown = () => { tabFocusRef.current = false }
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [])
+
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
       // An open dialog has the keyboard to itself (useModalDialog).
@@ -1009,6 +1023,9 @@ function App() {
       // Practice / puzzle modes own the board — main-line keyboard nav is disabled so the arrow
       // keys don't desync useGame's ply from the position shown during a practice game.
       if (playout.active || puzzles.active) return
+      // Enter presses a button reached with Tab. After a click the button keeps the focus, but
+      // there Enter stays "Next" / "Got it!".
+      if (e.key === 'Enter' && tabFocusRef.current && e.target instanceof HTMLButtonElement) return
       // In the guided "explain" walk, arrows step through the engine line (same as the
       // ReviewPanel ◀/▶ buttons) instead of navigating the main line — they only move
       // explainStep, so the ply-change reset below (which drops us out of explain on any

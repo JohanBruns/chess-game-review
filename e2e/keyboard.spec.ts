@@ -47,3 +47,57 @@ for (const { label, title } of [
     }
   })
 }
+
+// Real Tab presses: only those make it a button focused by keyboard.
+async function tabTo(page: Page, name: string) {
+  const target = button(page, name)
+  for (let i = 0; i < 150; i++) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate(el => el === document.activeElement)) return
+  }
+  throw new Error(`"${name}" not reached with Tab`)
+}
+
+test('Enter presses the button focused with Tab', async ({ page }) => {
+  await openReview(page)
+  await tabTo(page, 'Settings')
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Settings')).toBeVisible()
+  await page.keyboard.press('Tab') // the close button
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Settings')).toBeHidden()
+
+  await tabTo(page, 'Flip Board')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => isFlipped(page)).toBe(true)
+  await expect(page).toHaveURL(/move=6$/)
+
+  // In Explain too, where Enter otherwise means "Got it!".
+  await button(page, 'Explain').click()
+  await expect(button(page, 'Got it!')).toBeVisible()
+  await tabTo(page, 'Settings')
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Settings')).toBeVisible()
+  await expect(button(page, 'Got it!')).toBeVisible()
+})
+
+test('Enter stays "Next" after a mouse click on a button', async ({ page }) => {
+  await openReview(page)
+  await tabTo(page, 'Flip Board')
+  await button(page, 'Flip Board').click()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/move=7$/)
+  // Other keys in between don't turn the click into keyboard focus.
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/move=8$/)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/move=9$/)
+  expect(await isFlipped(page)).toBe(true)
+
+  // Nor does a dialog that hands the focus back.
+  await button(page, 'Settings').click()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/move=10$/)
+  await expect(heading(page, 'Settings')).toBeHidden()
+})
