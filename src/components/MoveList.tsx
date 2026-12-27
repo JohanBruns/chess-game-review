@@ -171,7 +171,7 @@ function MoveButton({ san, ply, currentPly, onClick, selectedRef, analysis, isKe
           <button
             onClick={() => onRetry(ply - 1)}
             title="Try this move yourself"
-            className="px-1 -mx-0.5 text-[11px] text-cc-red/70 hover:text-cc-red opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:text-[13px] transition-opacity"
+            className="px-1 -mx-0.5 text-[11px] text-cc-red/70 hover:text-cc-red opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:text-[13px] [@media(hover:none)]:min-w-6 [@media(hover:none)]:h-6 transition-opacity"
           >
             ⚡
           </button>
