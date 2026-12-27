@@ -647,13 +647,16 @@ function App() {
   // fallback above (matches whiteName/blackName against a known chess-username/URL param).
   // note: which game "Analyze last game" picked, shown for as long as that game is loaded.
   const [loadNote, setLoadNote] = useState<string | null>(null)
-  const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black', note?: string) => {
+  // move: the ply to show once this game is in (?move=N from the address bar).
+  const pendingMoveRef = useRef<number | null>(null)
+  const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black', note?: string, move?: number) => {
     const loaded = loadPgn(newPgn)
     setSidebarView('setup')
     // As on every way out of the review: no engine-line preview left on the board.
     setReviewSub('idle')
     setExplainStep(0)
     if (!loaded) return // the game on the board stays, and so does its analysis
+    pendingMoveRef.current = move ?? null
     clearAnalysis()
     setAutoplayOverride(null)
     setLoadNote(note ?? null)
@@ -793,20 +796,20 @@ function App() {
   const [linkLoading, setLinkLoading] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
   const linkRequestRef = useRef(0)
-  const handleLoadInput = useCallback((text: string, reviewingSide?: 'white' | 'black', note?: string) => {
+  const handleLoadInput = useCallback((text: string, reviewingSide?: 'white' | 'black', note?: string, move?: number) => {
     const request = ++linkRequestRef.current
     setLinkError(null)
     const shared = parseSharedGame(text)
     if (!shared) {
       setLinkLoading(false)
-      handleLoadPgn(text, reviewingSide, note)
+      handleLoadPgn(text, reviewingSide, note, move)
       return
     }
     setLinkLoading(true)
     fetchSharedGamePgn(shared, readStorage(USERNAME_KEY)).then(sharedPgn => {
       if (request !== linkRequestRef.current) return
       setLinkLoading(false)
-      if (sharedPgn) handleLoadPgn(sharedPgn)
+      if (sharedPgn) handleLoadPgn(sharedPgn, undefined, undefined, move)
       else setLinkError('Could not load this chess.com game.')
     })
   }, [handleLoadPgn])
@@ -818,8 +821,6 @@ function App() {
   const [initialUsername, setInitialUsername] = useState<string | null>(null)
   const [autoFetch, setAutoFetch] = useState(false)
   const urlParamsHandledRef = useRef(false)
-  // ?move=N from the address bar: the ply to show once the linked game has loaded.
-  const pendingMoveRef = useRef<number | null>(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -827,20 +828,18 @@ function App() {
     const game = params.get('game')
     const share = params.get('share')
     const username = params.get('username')
-    const move = Number(params.get('move'))
+    const moveParam = Number(params.get('move'))
+    const move = Number.isInteger(moveParam) && moveParam > 0 ? moveParam : undefined
 
-    if (!urlParamsHandledRef.current && (pgn || game || share) && Number.isInteger(move) && move > 0) {
-      pendingMoveRef.current = move
-    }
     if (!urlParamsHandledRef.current && pgn) {
       urlParamsHandledRef.current = true
-      handleLoadPgn(pgn)
+      handleLoadPgn(pgn, undefined, undefined, move)
     } else if (!urlParamsHandledRef.current && game) {
       urlParamsHandledRef.current = true
-      handleLoadInput(game)
+      handleLoadInput(game, undefined, undefined, move)
     } else if (!urlParamsHandledRef.current && share) {
       urlParamsHandledRef.current = true
-      handleLoadInput(share)
+      handleLoadInput(share, undefined, undefined, move)
     } else if (!urlParamsHandledRef.current && username) {
       urlParamsHandledRef.current = true
       setInitialUsername(username)

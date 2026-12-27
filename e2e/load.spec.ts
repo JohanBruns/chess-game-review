@@ -255,3 +255,21 @@ test('a shared text without a game ends the Explain line on the board', async ({
   await page.keyboard.press('ArrowRight')
   await expect(page).toHaveURL(/[?&]move=2\b/)
 })
+
+test('the move of a link that did not load is not used for the next game', async ({ page }) => {
+  for (const [link, message] of [
+    ['pgn=kaputt', 'This is not a PGN'],
+    ['game=123456789', 'Could not load this chess.com game.'],
+  ]) {
+    await page.goto(`/?${link}&move=5`)
+    await expect(page.getByText(message)).toBeVisible()
+    await pastePgn(page, mate)
+    await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+    await expect(page).not.toHaveURL(/[?&]move=/)
+  }
+
+  // A link that loads still opens at its move.
+  await page.goto(`/?pgn=${encodeURIComponent(mate)}&move=5`)
+  await expect(page.getByRole('button', { name: 'Back to summary' }).filter({ visible: true })).toBeVisible({ timeout: 45_000 })
+  await expect(page).toHaveURL(/[?&]move=5\b/)
+})
