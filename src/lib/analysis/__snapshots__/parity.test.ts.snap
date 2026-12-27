@@ -3,8 +3,8 @@
 exports[`classification snapshot > 147779282758 1`] = `
 {
   "accuracy": {
-    "black": 95.5,
-    "white": 80.1,
+    "black": 91.3,
+    "white": 76.3,
   },
   "classes": "kkBEBEgBgEgEEEEEgBX!EBiBEBBEEgEBBgBEggBBEEiBEBiiBEBgiB",
 }
@@ -13,7 +13,7 @@ exports[`classification snapshot > 147779282758 1`] = `
 exports[`classification snapshot > 170666529854 1`] = `
 {
   "accuracy": {
-    "black": 40.6,
+    "black": 24.1,
     "white": 100,
   },
   "classes": "kkkkkkkkkk!BGXB",
@@ -23,8 +23,8 @@ exports[`classification snapshot > 170666529854 1`] = `
 exports[`classification snapshot > 170984117356 1`] = `
 {
   "accuracy": {
-    "black": 44,
-    "white": 63.7,
+    "black": 59.9,
+    "white": 70.6,
   },
   "classes": "kkkkkkkgBBiBgBigBgEBmmgBBgBgmmEEBBBXxEBBBXGgBf!fB",
 }
@@ -33,8 +33,8 @@ exports[`classification snapshot > 170984117356 1`] = `
 exports[`classification snapshot > 170988770322 1`] = `
 {
   "accuracy": {
-    "black": 81.4,
-    "white": 75.6,
+    "black": 78.7,
+    "white": 72.5,
   },
   "classes": "kkkEBBBBgiBXGgxBGgmEBmBBBggBBEggEgmGiBBmBgBEBEEgXEXmEmXGBiiBiBBiBEiBEEBBEBBBEEEEEEEBEEBEBEfBEBBBfEEEfEEEEBBE",
 }
@@ -43,8 +43,8 @@ exports[`classification snapshot > 170988770322 1`] = `
 exports[`classification snapshot > 171190174548 1`] = `
 {
   "accuracy": {
-    "black": 65.6,
-    "white": 72.2,
+    "black": 60.2,
+    "white": 65.1,
   },
   "classes": "kkkkkkkkBgBiEBimBBgiXBEEXXXBEgBmmmBBgBEBgXGBEgiBgBBiEBBBmGiBXXBXGEBBBEEEEE",
 }
