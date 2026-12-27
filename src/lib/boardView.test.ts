@@ -80,6 +80,16 @@ describe('deriveBoardView', () => {
     expect(deriveBoardView(base({ review, liveEval: LIVE })).evalResult).toBe(LIVE)
   })
 
+  it('explain keeps the class of the played move and marks the other moves of the line as Best', () => {
+    const at = (explainStep: number, over: Partial<BoardViewInput> = {}) =>
+      deriveBoardView(base({ review: { sub: 'explain', bestPreview: null, lineSteps: [...LINE], explainStep }, ...over }))
+    // The line starts with the move that was played.
+    expect(at(0, { currentFen: LINE[0].fen, classification: 'Great' }).classification).toBe('Great')
+    expect(at(1, { currentFen: LINE[0].fen, classification: 'Great' }).classification).toBe('Best')
+    // Another move was played: the line shows the best one instead.
+    expect(at(0, { classification: 'Blunder' }).classification).toBe('Best')
+  })
+
   it('explain steps a forced-mate fallback down along the line', () => {
     const v = deriveBoardView(base({
       evalBefore: evalOf({ mate: 2 }),

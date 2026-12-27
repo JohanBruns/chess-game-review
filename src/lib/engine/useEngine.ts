@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { analyzeBatch, abortBatch, warmPool } from './enginePool'
 import { loadCached, storeCached } from './analysisCache'
+import { createSearchQueue, type SearchQueue } from './searchQueue'
 import { analyzeTwoPass } from './twoPass'
 import { alternativeMoves, cappedAtBest, parseInfoScore, uciToSan, uciPvToSan, type EvalResult } from './uci'
 
@@ -113,20 +114,30 @@ export function useEngine() {
   // instead of the batch `go depth` sweep. When set, the next `bestmove` resolves this instead of
   // touching evalResults/result. Reuses the same worker; only entered after batch analysis is idle.
   const playRequestRef = useRef<((uci: string | null) => void) | null>(null)
-  // Number of `go` commands whose `bestmove` reply is still outstanding. The engine answers
-  // strictly in order, so when a new request supersedes an in-flight search (its `go` was posted
-  // before the previous bestmove arrived — e.g. Analyze Game while an EngineLines refinement is
-  // running), the stale replies are recognized by count > 1 and swallowed instead of being
-  // attributed to the new search (which would shift every subsequent batch result by one).
-  const outstandingGoRef = useRef(0)
+  // One search at a time on the worker: a new request stops the running one and starts after
+  // its bestmove (searchQueue.ts). Replaced along with the worker.
+  const queueRef = useRef<SearchQueue | null>(null)
+  // Bumped to replace a crashed or silent worker with a fresh one.
+  const [workerGen, setWorkerGen] = useState(0)
   const batchStartRef = useRef(0)
 
-  // Stored in a ref so the timeout callback can call it recursively
-  // and the useEffect closure always gets the latest version.
-  const postEvalRef = useRef<(fen: string, searchMoves?: string[]) => void>(() => {})
+  // Drops the worker after a crash or a missed watchdog — it never answers again — and starts a
+  // new one, unless it never got through its init (a new one would fail the same way).
+  const handleEngineDeath = useCallback(() => {
+    if (timeoutRef.current !== null) clearTimeout(timeoutRef.current)
+    timeoutRef.current = null
+    refineIndexRef.current = null
+    playRequestRef.current?.(null)
+    playRequestRef.current = null
+    if (initPhaseRef.current !== 'ready') return
+    setState(prev => ({ ...prev, isReady: false }))
+    setWorkerGen(gen => gen + 1)
+  }, [])
 
-  const postEval = (fen: string, searchMoves?: string[]) => {
-    if (!workerRef.current) return
+  // Posts one search on the primary worker; only called by the queue, i.e. while it is idle.
+  const startSearch = useCallback((fen: string, go: string, movetime: number) => {
+    const worker = workerRef.current
+    if (!worker) return
     evaluatingFenRef.current = fen
     lastCpRef.current = null
     lastMateRef.current = null
@@ -135,41 +146,38 @@ export function useEngine() {
     lastSecondBestUciRef.current = null
     lastThirdBestCpRef.current = null
     lastThirdBestUciRef.current = null
-    if (timeoutRef.current !== null) clearTimeout(timeoutRef.current)
-    const movetime = movetimeRef.current
-    workerRef.current.postMessage(`position fen ${fen}`)
-    const only = searchMoves && searchMoves.length > 0 ? ` searchmoves ${searchMoves.join(' ')}` : ''
-    workerRef.current.postMessage(`go depth ${depthRef.current} movetime ${movetime}${only}`)
-    outstandingGoRef.current++
+    worker.postMessage(`position fen ${fen}`)
+    worker.postMessage(go)
     // `go movetime` self-terminates, so this watchdog only fires if the engine went silent:
-    // ask it to stop, and only if even that produces no bestmove (engine truly dead), fail
-    // via the inner timer.
+    // ask it to stop, and only if even that produces no bestmove, give the engine up. Nobody
+    // waits for a superseded search, so its loss is no error; neither is a missing practice reply.
     timeoutRef.current = setTimeout(() => {
-      workerRef.current?.postMessage('stop')
+      worker.postMessage('stop')
       timeoutRef.current = setTimeout(() => {
-        timeoutRef.current = null
-        // The search is written off as lost — don't count its (likely never-coming) bestmove.
-        outstandingGoRef.current = 0
-        refineIndexRef.current = null
+        const isPlay = playRequestRef.current !== null
+        handleEngineDeath()
         setState(prev => ({
           ...prev,
           isEvaluating: false,
-          error: 'Timeout: the engine did not respond in time.',
+          error: prev.isEvaluating && !isPlay ? 'Timeout: the engine did not respond in time.' : prev.error,
         }))
       }, WATCHDOG_GRACE_MS)
     }, movetime + WATCHDOG_GRACE_MS)
-  }
+  }, [handleEngineDeath])
 
-  // Sync the latest closure into the ref after render (never during render — the
-  // worker.onmessage handler and the watchdog timeout both read this ref asynchronously,
-  // so they always see this post-commit value).
-  useEffect(() => {
-    postEvalRef.current = postEval
-  })
+  const requestEval = useCallback((fen: string, searchMoves: string[] = []) => {
+    const movetime = movetimeRef.current
+    const only = searchMoves.length > 0 ? ` searchmoves ${searchMoves.join(' ')}` : ''
+    const go = `go depth ${depthRef.current} movetime ${movetime}${only}`
+    queueRef.current?.request(() => startSearch(fen, go, movetime))
+  }, [startSearch])
 
   useEffect(() => {
     const worker = new Worker('/engine/stockfish-18-lite-single.js')
     workerRef.current = worker
+    initPhaseRef.current = 'uci'
+    const queue = createSearchQueue(command => worker.postMessage(command))
+    queueRef.current = queue
 
     worker.onmessage = (e: MessageEvent<string>) => {
       const line = e.data.trim()
@@ -198,6 +206,7 @@ export function useEngine() {
       }
 
       if (line.startsWith('info') && line.includes(' score ')) {
+        if (!queue.isLive()) return // a superseded search, still running out
         const info = parseInfoScore(line, evaluatingFenRef.current?.split(' ')[1] === 'b')
         if (!info) return
         const { multipvIdx, cp, mate } = info
@@ -236,16 +245,12 @@ export function useEngine() {
       }
 
       if (line.startsWith('bestmove')) {
-        // Superseded-search check FIRST (before touching the watchdog): if a newer `go` is
-        // already outstanding, this bestmove belongs to an older, replaced search — swallow it
-        // and leave the live search's watchdog alone.
-        outstandingGoRef.current = Math.max(0, outstandingGoRef.current - 1)
-        if (outstandingGoRef.current > 0) return
-
         if (timeoutRef.current !== null) {
           clearTimeout(timeoutRef.current)
           timeoutRef.current = null
         }
+        // A superseded search's bestmove only makes room for its successor, which starts here.
+        if (!queue.finished()) return
         const uciMove = line.split(' ')[1]
 
         // Play-out mode wins over everything: resolve the pending reply and stop — no evalResults
@@ -301,6 +306,7 @@ export function useEngine() {
     }
 
     worker.onerror = (e) => {
+      handleEngineDeath()
       setState(prev => ({
         ...prev,
         isEvaluating: false,
@@ -316,10 +322,12 @@ export function useEngine() {
       worker.terminate()
       workerRef.current = null
     }
-  }, [])
+  }, [workerGen, handleEngineDeath])
 
   const evaluate = useCallback((fen: string, depth = 15) => {
-    if (!workerRef.current) return
+    if (initPhaseRef.current !== 'ready') return
+    playRequestRef.current?.(null) // a reply to a practice game that has been left
+    playRequestRef.current = null
     depthRef.current = depth
     movetimeRef.current = SINGLE_MOVETIME_MS[depth] ?? DEFAULT_MOVETIME_MS
     // A single eval supersedes a running batch (parity with the old queue-clearing behavior).
@@ -335,7 +343,17 @@ export function useEngine() {
       result: null,
       error: null,
     }))
-    postEvalRef.current(fen)
+    requestEval(fen)
+  }, [requestEval])
+
+  // Practice takes over from the explained line: end its search and drop its eval, which would
+  // otherwise show for the practice position. A refinement belongs to the review and goes on.
+  const cancelEvaluate = useCallback(() => {
+    playRequestRef.current?.(null) // a reply to a practice game that has been left
+    playRequestRef.current = null
+    const refining = refineIndexRef.current !== null
+    if (!refining) queueRef.current?.cancel()
+    setState(prev => ({ ...prev, isEvaluating: refining, result: null }))
   }, [])
 
   // EngineLines on-demand: the batch analysis stores the best line and, where the
@@ -344,7 +362,8 @@ export function useEngine() {
   // evalResults[fenIndex]; the stored eval, best move and batch second line stay as they are.
   // No-op during a batch, without a stored result, or when the best move has no alternative.
   const refinePosition = useCallback((fenIndex: number, fen: string) => {
-    if (!workerRef.current || batchActiveRef.current) return
+    if (initPhaseRef.current !== 'ready' || batchActiveRef.current) return
+    if (playRequestRef.current) return // never at the cost of a practice reply
     const stored = batchResultsRef.current[fenIndex]
     if (!stored) return
     const alternatives = alternativeMoves(fen, stored.bestMoveSan)
@@ -352,14 +371,11 @@ export function useEngine() {
     movetimeRef.current = SINGLE_MOVETIME_MS[depthRef.current] ?? DEFAULT_MOVETIME_MS
     refineIndexRef.current = fenIndex
     setState(prev => ({ ...prev, isEvaluating: true, error: null }))
-    postEvalRef.current(fen, alternatives)
-  }, [])
+    requestEval(fen, alternatives)
+  }, [requestEval])
 
   const clearAnalysis = useCallback(() => {
-    if (timeoutRef.current !== null) {
-      clearTimeout(timeoutRef.current)
-      timeoutRef.current = null
-    }
+    if (!playRequestRef.current) queueRef.current?.cancel()
     abortBatch()
     batchGenRef.current++
     batchActiveRef.current = false
@@ -384,18 +400,13 @@ export function useEngine() {
     selectCandidates: (firstPass: (EvalResult | null)[]) => number[] = () => [],
   ) => {
     if (fens.length === 0) return
-    if (timeoutRef.current !== null) {
-      clearTimeout(timeoutRef.current)
-      timeoutRef.current = null
-    }
+    // A search for the previous game is of no use anymore (a practice reply still is).
+    if (!playRequestRef.current) queueRef.current?.cancel()
     depthRef.current = depth
     batchStartRef.current = performance.now()
     refineIndexRef.current = null
     batchResultsRef.current = new Array(fens.length).fill(null)
     lastPublishRef.current = performance.now()
-    // End a possibly in-flight single search on the primary worker quickly; its bestmove is
-    // swallowed via the outstanding-go counter.
-    if (outstandingGoRef.current > 0) workerRef.current?.postMessage('stop')
     const gen = ++batchGenRef.current
     batchActiveRef.current = true
     setState(prev => ({
@@ -464,45 +475,22 @@ export function useEngine() {
 
   // Play-out reply for a single position (Phase 8 "Practice from here"). Resolves with the
   // engine's move in UCI, or null if it can't run (not ready, a batch analysis is in flight, or
-  // the watchdog fired). Deliberately does NOT go through postEval — it uses `go movetime` for a
+  // the watchdog fired). Deliberately does NOT go through requestEval — it uses `go movetime` for a
   // fast, shallow reply and never records the position into evalResults.
   const requestPlayMove = useCallback((fen: string, movetimeMs = 500): Promise<string | null> => {
     return new Promise((resolve) => {
-      const worker = workerRef.current
-      if (!worker || !state.isReady || batchActiveRef.current) {
+      const queue = queueRef.current
+      if (!queue || !state.isReady || batchActiveRef.current) {
         resolve(null)
         return
       }
       if (playRequestRef.current) playRequestRef.current(null) // supersede any stale request
       playRequestRef.current = resolve
       refineIndexRef.current = null // a superseded in-flight refinement must not merge later
-      evaluatingFenRef.current = fen
-      lastCpRef.current = null
-      lastMateRef.current = null
-      lastPvRef.current = []
-      lastSecondBestCpRef.current = null
-      lastSecondBestUciRef.current = null
-      lastThirdBestCpRef.current = null
-      lastThirdBestUciRef.current = null
-      if (timeoutRef.current !== null) clearTimeout(timeoutRef.current)
       setState(prev => ({ ...prev, isEvaluating: true, error: null }))
-      worker.postMessage(`position fen ${fen}`)
-      worker.postMessage(`go movetime ${movetimeMs}`)
-      outstandingGoRef.current++
-      // Watchdog: `go movetime` self-terminates, but force a stop + null-resolve if it goes silent.
-      timeoutRef.current = setTimeout(() => {
-        timeoutRef.current = null
-        worker.postMessage('stop')
-        outstandingGoRef.current = 0 // search written off — don't count its bestmove anymore
-        const pending = playRequestRef.current
-        if (pending) {
-          playRequestRef.current = null
-          setState(prev => ({ ...prev, isEvaluating: false }))
-          pending(null)
-        }
-      }, movetimeMs + 3000)
+      queue.request(() => startSearch(fen, `go movetime ${movetimeMs}`, movetimeMs))
     })
-  }, [state.isReady])
+  }, [state.isReady, startSearch])
 
   return {
     isReady: state.isReady,
@@ -513,6 +501,7 @@ export function useEngine() {
     analysisProgress: state.analysisProgress,
     error: state.error,
     evaluate,
+    cancelEvaluate,
     analyzeGame,
     clearAnalysis,
     refinePosition,

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { GameSummary, PhaseGrade } from '../lib/analysis/summary'
 import type { MoveClass } from '../lib/analysis/classify'
+import type { Opening } from '../lib/analysis/openings'
 import { CLASS_ICON, CLASS_DISPLAY_ORDER } from '../lib/analysis/classIcons'
 import { classTextColor } from '../lib/analysis/classColors'
 import { summaryHeadline } from '../lib/analysis/review'
@@ -10,6 +11,7 @@ import { usePlayerAvatar } from '../hooks/usePlayerAvatar'
 import { LazyEvalGraph } from './LazyEvalGraph'
 import { SidebarHeader } from './SidebarHeader'
 import { CoachSpeech } from './CoachSpeech'
+import { OpeningBadge } from './OpeningBadge'
 import { IconChevronDown, IconChevronUp, IconClose, IconPlus, IconPuzzle, PawnAvatar } from './icons'
 
 // Accuracy threshold for the confetti celebration burst — matches chess.com's "excellent game"
@@ -45,6 +47,7 @@ interface SummaryViewProps {
   onStartPuzzles: () => void
   // The game's winner (PGN Result header) — chess.com frames the winner's avatar in green.
   winner: 'white' | 'black' | null
+  opening: Opening | null
   // Phones: the gear menu in the header's right slot (the summary has the screen to itself there,
   // without the footer that otherwise holds it).
   phoneMenu?: React.ReactNode
@@ -95,6 +98,7 @@ export function SummaryView({
   puzzleCount,
   onStartPuzzles,
   winner,
+  opening,
   phoneMenu,
 }: SummaryViewProps) {
   // Collapsed by default, like chess.com (checked live 2026-11-08): only the rows that tell the
@@ -145,6 +149,7 @@ export function SummaryView({
               moveAnalyses={moveAnalyses}
             />
           </div>
+          <OpeningBadge opening={opening} className="pt-2 text-center" />
 
           <GridRow
             className="pt-2"

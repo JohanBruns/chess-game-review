@@ -55,6 +55,18 @@ export function MoveStrip({ moves, currentPly, onSelectPly, moveAnalyses, arrows
     centerActive(strip, activeRef.current, false)
   }, [currentPly, moves, moveAnalyses, hasArrows])
 
+  // A hidden strip (a phone held sideways shows the desktop layout) can't scroll: center the
+  // current move once it has a width again.
+  useEffect(() => {
+    const strip = stripRef.current
+    if (!strip) return
+    const observer = new ResizeObserver(() => {
+      if (strip.clientWidth > 0 && !userScrollRef.current) centerActive(strip, activeRef.current, false)
+    })
+    observer.observe(strip)
+    return () => observer.disconnect()
+  }, [hasArrows])
+
   useEffect(() => () => {
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
     if (pickFrameRef.current !== null) cancelAnimationFrame(pickFrameRef.current)

@@ -12,9 +12,9 @@ interface NavControlsProps {
   canGoPrev: boolean
   canGoNext: boolean
   isLoaded: boolean
-  // The middle "Play" button toggles settings.autoplay — App.tsx's autoplay effect actually
-  // steps the game only while the guided Review chapter is idle, but the toggle itself is
-  // harmless (and safely inert) anywhere else.
+  // The middle "Play" button toggles autoplay for the running game (not settings.autoplay) —
+  // App.tsx's autoplay effect actually steps the game only while the guided Review chapter is
+  // idle, but the toggle itself is harmless (and safely inert) anywhere else.
   autoplay: boolean
   onToggleAutoplay: () => void
   // Phase 8: a practice/puzzle game owns the board — disable move navigation (which acts on
@@ -55,7 +55,7 @@ export function NavControls({
         <button
           className={BTN}
           onClick={onToggleAutoplay}
-          disabled={!isLoaded || takeover}
+          disabled={!isLoaded || !canGoNext || takeover}
           title={autoplay ? 'Pause autoplay' : 'Autoplay'}
           aria-pressed={autoplay}
         >
