@@ -164,6 +164,17 @@ body {
     --sidebar-w: 100%;
   }
 }
+/* The guided review on a phone held upright: on a low screen the board gets narrower, so that the
+   move strip below it stays clear of the fixed bottom bar. 357px = everything around the board:
+   235 above it with a three-line coach comment,
+   10 gap + 40 strip, and the 72px bar. Never below 240px, like the desktop board. */
+@media (width < 30rem) {
+  .phone-review-board {
+    width: 100%;
+    max-width: max(240px, calc(100dvh - 357px - env(safe-area-inset-bottom)));
+    margin-inline: auto;
+  }
+}
 /* Flat screens (the `short:` variant above): 8px page padding instead of 16, so the height
    left for the board is 100dvh - 16 - 2x40 player bars - 2x10 gaps = 100dvh - 116px, and the
    width beside it 16 + 30 + 10 + 32 = 88px plus the sidebar, which gets a bit more of the screen. */

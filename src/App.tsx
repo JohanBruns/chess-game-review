@@ -1278,7 +1278,7 @@ function App() {
       <div className={`shrink-0 flex ${inSummary ? 'max-md:hidden' : ''}`}>
         <div className="flex-1 min-w-0 flex flex-col gap-2.5 md:flex-initial">
           <div className={`mx-4 md:mx-0 md:ml-10 md:w-[var(--board)] ${inReview ? 'max-md:hidden' : ''}`}>{playerBar(topSide)}</div>
-          <div className={`flex md:px-0 md:h-[var(--board)] ${inReview ? '' : 'px-px'}`}>
+          <div className={`flex md:px-0 md:h-[var(--board)] ${inReview ? 'phone-review-board' : 'px-px'}`}>
             <div className={`flex self-stretch ${inReview ? 'max-md:hidden' : ''}`}>
               <EvalBar evalResult={boardView.evalResult} orientation={orientation} />
             </div>

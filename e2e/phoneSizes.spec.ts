@@ -48,3 +48,39 @@ test.describe('held sideways', () => {
     })
   }
 })
+
+test.describe('held upright', () => {
+  // The coach needs three lines for 4. Nf3, which misses a mate and hangs the queen.
+  const longComment = '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Nf3 Nxh5'
+
+  const openReview = async (page: Page, width: number, height: number) => {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/?pgn=${encodeURIComponent(longComment)}&move=7`)
+    const next = page.getByRole('button', { name: 'Next', exact: true })
+    await expect(next).toBeVisible({ timeout: 45_000 })
+    return (await next.locator('../..').boundingBox())! // the bottom bar
+  }
+
+  for (const [width, height] of [[375, 667], [393, 659], [360, 640], [402, 682]]) {
+    test(`${width}x${height}: the bottom bar covers neither the board nor the move strip`, async ({ page }) => {
+      const bar = await openReview(page, width, height)
+      const arrow = await boxOf(page, 'button[aria-label="Next Move"] >> visible=true')
+      expect(arrow.y + arrow.height).toBeLessThanOrEqual(bar.y)
+      const h1 = await boxOf(page, '[data-square="h1"]')
+      expect(h1.y + h1.height).toBeLessThanOrEqual(bar.y)
+    })
+  }
+
+  test('375x553: the whole board stays above the bottom bar', async ({ page }) => {
+    const bar = await openReview(page, 375, 553)
+    const h1 = await boxOf(page, '[data-square="h1"]')
+    expect(h1.y + h1.height).toBeLessThanOrEqual(bar.y)
+  })
+
+  test('393x852: the board keeps the full width', async ({ page }) => {
+    await openReview(page, 393, 852)
+    const a1 = await boxOf(page, '[data-square="a1"]')
+    const h1 = await boxOf(page, '[data-square="h1"]')
+    expect(Math.round(h1.x + h1.width - a1.x)).toBe(393)
+  })
+})
