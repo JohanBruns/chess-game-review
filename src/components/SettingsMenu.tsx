@@ -93,7 +93,10 @@ export function SettingsMenu({ open, onClose, settings, onChange }: SettingsMenu
               </select>
             </div>
             <div className="flex items-center justify-between gap-3 px-1">
-              <span className="text-sm text-cc-text">Analysis</span>
+              <span className="text-sm text-cc-text">
+                Analysis
+                <span className={HINT}>Applies from the next analysis</span>
+              </span>
               <select
                 value={settings.depth}
                 onChange={e => onChange({ depth: Number(e.target.value) as ReviewSettings['depth'] })}
