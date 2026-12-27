@@ -1286,8 +1286,9 @@ function App() {
             <div className={`flex self-stretch ${inReview ? 'max-md:hidden' : ''}`}>
               <EvalBar evalResult={boardView.evalResult} orientation={orientation} />
             </div>
+            {/* touch-pan-y: a long swipe to the right would also trigger the browser's own "back". */}
             <div
-              className={`flex-1 min-w-0 aspect-square md:flex-initial md:ml-2.5 md:h-full ${inReview ? 'ml-0' : 'ml-[9px]'}`}
+              className={`flex-1 min-w-0 aspect-square touch-pan-y touch-pinch-zoom md:flex-initial md:ml-2.5 md:h-full ${inReview ? 'ml-0' : 'ml-[9px]'}`}
               {...boardSwipe}
             >
               {!boardHidden && (
