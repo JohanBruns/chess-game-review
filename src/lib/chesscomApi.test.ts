@@ -41,6 +41,26 @@ describe('GET /api/chesscom-game', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['isFinished is false', { moveList: 'mC', isFinished: false }],
+    ['only the result says so', { moveList: 'mC', pgnHeaders: { Result: '*' } }],
+    ['nothing says it is over', { moveList: 'mC' }],
+  ])('refuses a running game without trying the other type: %s', async (_name, game) => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ game })))
+    vi.stubGlobal('fetch', fetchMock)
+    const res = await call('id=1')
+    expect(res.status).toBe(409)
+    expect(await res.json()).not.toHaveProperty('game')
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes a result as the end of the game when isFinished is missing', async () => {
+    const game = { moveList: 'mC0K', pgnHeaders: { Result: '1-0' } }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ game }))))
+    expect((await call('id=1')).status).toBe(200)
+  })
+
   it('answers 404 when chess.com has no such game', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network') }))
     expect((await call('id=42')).status).toBe(404)

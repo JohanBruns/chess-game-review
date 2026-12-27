@@ -276,3 +276,15 @@ test('the move of a link that did not load is not used for the next game', async
   await expect(page.getByRole('button', { name: 'Back to summary' }).filter({ visible: true })).toBeVisible({ timeout: 45_000 })
   await expect(page).toHaveURL(/[?&]move=5\b/)
 })
+
+test('a running chess.com game is refused with a message', async ({ page }) => {
+  await page.route('**/api/chesscom-game?*', route => route.fulfill({ status: 409, json: { error: 'game in progress' } }))
+  await page.goto('/?game=123456789')
+  await expect(page.getByText('This game is still being played.')).toBeVisible()
+  await expect(startReview(page)).toBeHidden()
+
+  // ...and the message goes once a game loads.
+  await pastePgn(page, mate)
+  await expect(page.getByText('This game is still being played.')).toBeHidden()
+  await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+})
