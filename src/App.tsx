@@ -239,7 +239,7 @@ function App() {
   // squares/arrows on the board; clicking pins it. Hover wins over pin while both are set.
   const [hoveredHighlight, setHoveredHighlight] = useState<ThemeHighlight | null>(null)
   const [pinnedHighlight, setPinnedHighlight] = useState<ThemeHighlight | null>(null)
-  const [orientation, setOrientation] = useState<'white' | 'black'>('white')
+  const [orientation, setOrientation] = useState<'white' | 'black'>(settings.reviewAs === 'black' ? 'black' : 'white')
   const handleFlip = useCallback(() => setOrientation(o => (o === 'white' ? 'black' : 'white')), [])
   // Autoplay: settings.autoplay makes every review start playing by itself. The Play button and the
   // end of the game only override it (null = follow the setting) until the next review or game, or
