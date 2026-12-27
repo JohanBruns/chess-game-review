@@ -47,6 +47,15 @@ describe('buildCommentary', () => {
     expect(tokens).toEqual([])
   })
 
+  it('says so when a move rated well lets the opponent mate, instead of praising it', () => {
+    const fork: TacticalTheme = { kind: 'fork', description: 'it forks two pawns', highlight: { squares: [], arrows: [] } }
+    for (const classification of ['Best', 'Excellent', 'Good', 'Forced'] as const) {
+      const tokens = buildCommentary({ classification, themes: [allowsMateTheme, fork] })
+      expect(tokens.map(t => t.text).join('')).toBe('But the opponent now has a forced mate.')
+      expect(tokens.filter(hasHighlight)[0].highlight).toBe(allowsMateTheme.highlight)
+    }
+  })
+
   it('joins two themes with ", and "', () => {
     const tokens = buildCommentary({
       classification: 'Blunder',

@@ -34,6 +34,14 @@ function capitalize(s: string): string {
 // bubble then shows just the headline, with no second line.
 export function buildCommentary(ctx: CommentaryContext): CommentToken[] {
   const allowed = allowedKinds(ctx.classification)
+
+  // In a lost position a move can lose hardly any win% and still let the opponent mate. The class
+  // stays kind then, so the mate is told as a "but", on its own.
+  const allowsMate = ctx.themes.find(t => t.kind === 'allowsMate')
+  if (allowsMate && !allowed.has('allowsMate')) {
+    return [{ text: 'But the opponent now has a forced mate', highlight: allowsMate.highlight }, { text: '.' }]
+  }
+
   const themes = ctx.themes.filter(t => allowed.has(t.kind)).slice(0, 2)
   if (themes.length === 0) return []
 

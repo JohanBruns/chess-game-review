@@ -81,6 +81,12 @@ describe('detectThemes', () => {
     expect(allows!.highlight.squares).toContain('e1') // white king
   })
 
+  it('does not blame a move for a forced mate that was already there', () => {
+    const move = playMove('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e4')
+    const themes = detectThemes(move, evalOf({ mate: -4 }), evalOf({ mate: -3 }), null)
+    expect(themes.find(t => t.kind === 'allowsMate')).toBeUndefined()
+  })
+
   it('flags a missed forced mate, naming the mating move', () => {
     const fenBefore = '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1'
     const move = playMove(fenBefore, 'Ra2')

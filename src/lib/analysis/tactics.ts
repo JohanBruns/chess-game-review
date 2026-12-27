@@ -74,8 +74,8 @@ export function detectThemes(
     ? { from: bestPreview.from, to: bestPreview.to }
     : null
 
-  // allowsMate — the played move walks into a forced mate against the mover.
-  if (mateAfter !== null && mateAfter < 0) {
+  // allowsMate — the played move walks into a forced mate against the mover that wasn't there before.
+  if (mateAfter !== null && mateAfter < 0 && !(mateBefore !== null && mateBefore < 0)) {
     themes.push({
       kind: 'allowsMate',
       description: 'it allows a forced mate',
