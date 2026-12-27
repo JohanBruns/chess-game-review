@@ -164,7 +164,8 @@ function biggestHangingPiece(move: Move): TacticalTheme | null {
 }
 
 // The just-moved piece attacks two winnable targets (a fork), or a single undefended
-// higher-value piece (a threat). "Winnable" = a bigger piece, or the enemy king (a check).
+// higher-value piece (a threat). "Winnable" = a bigger piece, or the enemy king (a check). A king
+// can only take what is undefended.
 function forkOrAttack(move: Move): TacticalTheme | null {
   if (!move.after || !move.to || !move.piece || !move.color) return null
   try {
@@ -178,6 +179,7 @@ function forkOrAttack(move: Move): TacticalTheme | null {
     for (const s of attacks) {
       const p = chess.get(s)
       if (!p) continue
+      if (move.piece === 'k' && chess.attackers(s, opp).length > 0) continue
       if (p.type === 'k' || (PIECE_VAL[p.type] ?? 0) > movedVal) forkTargets.push(s)
     }
     if (forkTargets.length >= 2) {
@@ -212,6 +214,7 @@ function forkOrAttack(move: Move): TacticalTheme | null {
 
 function listTargets(chess: Chess, squares: Square[]): string {
   const names = squares.map(s => PIECE_NAME[chess.get(s)!.type])
+  if (names.length === 2 && names[0] === names[1]) return `two ${names[0]}s`
   if (names.length === 2) return `the ${names[0]} and ${names[1]}`
   return `${names.length} pieces`
 }

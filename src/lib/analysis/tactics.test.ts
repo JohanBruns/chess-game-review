@@ -57,6 +57,20 @@ describe('detectThemes', () => {
     expect(fork!.highlight.arrows).toHaveLength(2)
   })
 
+  it('counts only undefended pieces as targets of a king', () => {
+    // Both black pawns are defended (b4 by c5, c5 by the bishop): nothing for the king to take.
+    const defended = detectThemes(playMove('4kb2/8/8/2p5/1p6/2K5/8/8 w - - 0 1', 'Kc4'), QUIET, QUIET, null)
+    expect(defended).toEqual([])
+    // The knight on f5 is defended by g4, only the pawn on h7 hangs.
+    const oneFree = detectThemes(playMove('8/7P/5k2/5N2/6P1/8/8/K7 b - - 0 1', 'Kg6'), QUIET, QUIET, null)
+    expect(oneFree.map(t => t.description)).toEqual(['it attacks the pawn on h7'])
+  })
+
+  it('names two forked pieces of the same kind once', () => {
+    const rooks = detectThemes(playMove('r3r1k1/8/8/1N6/8/8/8/1K6 w - - 0 1', 'Nc7'), QUIET, QUIET, null)
+    expect(rooks.map(t => t.description)).toEqual(['it forks two rooks'])
+  })
+
   it('detects an attack on a single higher-value piece', () => {
     const move = playMove('7r/8/8/8/5N2/8/8/4K1k1 w - - 0 1', 'Ng6')
     const themes = detectThemes(move, QUIET, QUIET, null)
