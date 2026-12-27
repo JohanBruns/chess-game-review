@@ -4,7 +4,7 @@ import webpush from 'web-push'
 // Lives here, not next to the function: every file under api/ is deployed as its own Vercel function.
 import { GET } from '../../api/share-push.ts'
 import { parseSharedGame } from './chesscom'
-import { encodeShareToken, generateVapidKeys, takePendingShare, type ShareTokenParts } from './sharePush'
+import { encodeShareToken, generateVapidKeys, readSharePushState, takePendingShare, type ShareTokenParts } from './sharePush'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -30,6 +30,25 @@ describe('generateVapidKeys', () => {
     expect(privateKey).toHaveLength(43)
     const headers = webpush.getVapidHeaders('https://web.push.apple.com', 'https://app.example', publicKey, privateKey, 'aes128gcm')
     expect(headers.Authorization).toContain(publicKey)
+  })
+})
+
+describe('readSharePushState', () => {
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+  // Safari on the iPad sends the same user agent as on the Mac.
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+
+  it.each([
+    { device: 'iPhone', userAgent: IPHONE, maxTouchPoints: 5, standalone: false, push: false, state: 'needs-install' },
+    { device: 'iPad', userAgent: MAC, maxTouchPoints: 5, standalone: false, push: false, state: 'needs-install' },
+    { device: 'iPad, opened from the Home Screen', userAgent: MAC, maxTouchPoints: 5, standalone: true, push: true, state: 'off' },
+    { device: 'Mac', userAgent: MAC, maxTouchPoints: 0, standalone: false, push: true, state: 'off' },
+    { device: 'Windows touchscreen', userAgent: WINDOWS, maxTouchPoints: 10, standalone: false, push: true, state: 'off' },
+  ])('$device: $state', async ({ userAgent, maxTouchPoints, standalone, push, state }) => {
+    vi.stubGlobal('navigator', { userAgent, maxTouchPoints, standalone, ...(push && { serviceWorker: {} }) })
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: standalone }), ...(push && { PushManager: {}, Notification: {} }) })
+    expect(await readSharePushState()).toBe(state)
   })
 })
 

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useModalDialog } from '../hooks/useModalDialog'
 import type { ReviewSettings } from '../lib/settings'
 import { SharePushSetup } from './SharePushSetup'
 
@@ -26,24 +26,23 @@ const TOGGLES: { key: keyof ReviewSettings; label: string }[] = [
 // selectors. Reuses ThemePicker's overlay-modal shell rather than a small popover — this repo has
 // no existing popover primitive and the toggle count doesn't fit comfortably in one anyway.
 export function SettingsMenu({ open, onClose, settings, onChange }: SettingsMenuProps) {
-  useEffect(() => {
-    if (!open) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') { e.preventDefault(); onClose() }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  const dialogRef = useModalDialog(open, onClose)
 
   if (!open) return null
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-center md:p-4"
-      onMouseDown={onClose}
+      // preventDefault: the press would otherwise take the focus from the button it returns to.
+      onMouseDown={e => { e.preventDefault(); onClose() }}
     >
       <div
-        className="w-full md:max-w-sm max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-lg border border-cc-border bg-cc-panel shadow-2xl pb-[env(safe-area-inset-bottom)] md:pb-0 animate-sheet-up md:animate-none"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
+        tabIndex={-1}
+        className="w-full md:max-w-sm max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-lg border border-cc-border bg-cc-panel shadow-2xl pb-[env(safe-area-inset-bottom)] md:pb-0 animate-sheet-up md:animate-none outline-none"
         onMouseDown={e => e.stopPropagation()}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-cc-border bg-cc-panel">

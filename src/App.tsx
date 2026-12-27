@@ -698,17 +698,6 @@ function App() {
     else copyLink(url)
   }, [analysisLink, copyLink])
 
-  const handleExportImage = useCallback(() => {
-    exportBoardImage({
-      fen: currentFen,
-      boardImageUrl: boardTheme.url,
-      piecesBasePath: pieceTheme.basePath,
-      orientation,
-    }).then(blob => {
-      if (blob) downloadBlob(blob, 'game-review-position.png')
-    }).catch(() => {})
-  }, [currentFen, boardTheme.url, pieceTheme.basePath, orientation])
-
   // Start Review = chess.com's guided walkthrough. It jumps to the first move (ply 1) so the
   // coach starts commenting from move 1, exactly like chess.com (reference Screenshot_21 opens
   // on "e4 is a book move"), then steps forward one move per "Next".
@@ -1001,12 +990,31 @@ function App() {
   // Mount-only (everything goes through refs): a re-run would count as a fresh start.
   }, [])
 
+  // Whether the focus was last moved with Tab rather than by a click. Own bookkeeping because
+  // browsers may switch :focus-visible on for a clicked button as soon as any key is pressed.
+  const tabFocusRef = useRef(false)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Tab') tabFocusRef.current = true }
+    const onPointerDown = () => { tabFocusRef.current = false }
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [])
+
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
+      // An open dialog has the keyboard to itself (useModalDialog).
+      if (settingsOpen || themeOpen) return
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return
       // Practice / puzzle modes own the board — main-line keyboard nav is disabled so the arrow
       // keys don't desync useGame's ply from the position shown during a practice game.
       if (playout.active || puzzles.active) return
+      // Enter presses a button reached with Tab. After a click the button keeps the focus, but
+      // there Enter stays "Next" / "Got it!".
+      if (e.key === 'Enter' && tabFocusRef.current && e.target instanceof HTMLButtonElement) return
       // In the guided "explain" walk, arrows step through the engine line (same as the
       // ReviewPanel ◀/▶ buttons) instead of navigating the main line — they only move
       // explainStep, so the ply-change reset below (which drops us out of explain on any
@@ -1029,7 +1037,7 @@ function App() {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [goToFirst, goToPrev, goToNext, goToLast, handleFlip, reviewSub, sidebarView, canGoNext, handleLinePrev, handleLineNext, handleGotIt, playout.active, puzzles.active])
+  }, [goToFirst, goToPrev, goToNext, goToLast, handleFlip, reviewSub, sidebarView, canGoNext, handleLinePrev, handleLineNext, handleGotIt, playout.active, puzzles.active, settingsOpen, themeOpen])
 
   // What the board column shows — the current position, or whichever mode owns the board
   // (practice > puzzle > retry > best/explain preview). See lib/boardView.ts for the rules.
@@ -1064,6 +1072,18 @@ function App() {
   })
   // One computed source for both the coach bubble's badge and the eval bar.
   const reviewEvalBadge = formatEvalBadge(boardView.reviewEval)
+
+  // The position on the board, which a preview or a retry attempt can change.
+  const handleExportImage = () => {
+    exportBoardImage({
+      fen: boardView.fen,
+      boardImageUrl: boardTheme.url,
+      piecesBasePath: pieceTheme.basePath,
+      orientation,
+    }).then(blob => {
+      if (blob) downloadBlob(blob, 'game-review-position.png')
+    }).catch(() => {})
+  }
 
   // chess.com frames the winner's avatar in the summary; the clock of the side to move carries
   // the clock icon (the other one is faded).
