@@ -1063,7 +1063,7 @@ function App() {
     extraSquares: extraSquareHighlights,
     onRetryDrop: handleTrialDrop,
     playout: playout.active && playout.fen
-      ? { fen: playout.fen, lastMove: playout.lastMove, isUserTurn: playout.isUserTurn, onDrop: playout.applyUserMove }
+      ? { fen: playout.fen, finalCp: playout.finalCp, lastMove: playout.lastMove, isUserTurn: playout.isUserTurn, onDrop: playout.applyUserMove }
       : null,
     puzzle: puzzles.active && puzzles.current
       ? {
