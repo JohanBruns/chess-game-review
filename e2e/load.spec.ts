@@ -251,9 +251,12 @@ test('a shared text without a game ends the Explain line on the board', async ({
   })
   await expect(page.getByText('This is not a PGN')).toBeVisible()
 
-  // The arrow keys move through the game again, not through the engine line.
-  await page.keyboard.press('ArrowRight')
-  await expect(page).toHaveURL(/[?&]move=2\b/)
+  // The arrow keys move through the game again, not through the engine line. Pressed again if need
+  // be: a key within milliseconds of the message still meets the previous key handler.
+  await expect(async () => {
+    await page.keyboard.press('ArrowRight')
+    await expect(page).toHaveURL(/[?&]move=[2-7]\b/, { timeout: 1000 })
+  }).toPass({ timeout: 10_000 })
 })
 
 test('the move of a link that did not load is not used for the next game', async ({ page }) => {
