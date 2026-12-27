@@ -203,3 +203,35 @@ test('a game that starts with Black to move is reviewed for the right side', asy
   await expect(page.getByText(/^2(\.|…)$/).filter({ visible: true })).toBeVisible()
   await expect(page.getByText(/^1\.$/).filter({ visible: true })).toHaveCount(0)
 })
+
+test('the ways back from the review lead to the summary, also for the second game', async ({ page, isMobile }) => {
+  await page.goto(`/?pgn=${encodeURIComponent(draw)}`)
+  await expect(startReview(page)).toBeVisible({ timeout: 45_000 })
+  await page.getByRole('button', { name: 'Load another game' }).click()
+  await pastePgn(page, mate)
+
+  const ways = [
+    () => page.getByRole('button', { name: 'Back to summary' }).filter({ visible: true }).click(),
+    () => page.goBack(),
+    async () => {
+      await page.keyboard.press('End')
+      await page.getByRole('button', { name: isMobile ? 'Finish' : 'Summary', exact: true }).click()
+    },
+  ]
+  for (const goBack of ways) {
+    await startReview(page).click({ timeout: 45_000 })
+    await expect(page).toHaveURL(/[?&]move=1\b/)
+    await goBack()
+    await expect(startReview(page)).toBeVisible()
+    await expect(page.getByText('Anna', { exact: true }).last()).toBeVisible()
+  }
+
+  // Forward to the review, a reload there, and back once more.
+  await page.goForward()
+  await expect(startReview(page)).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Back to summary' }).filter({ visible: true })).toBeVisible({ timeout: 45_000 })
+  await page.goBack()
+  await expect(startReview(page)).toBeVisible()
+  await expect(page.getByText('Anna', { exact: true }).last()).toBeVisible()
+})

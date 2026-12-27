@@ -216,6 +216,12 @@ function App() {
   useEffect(() => {
     if (wasAnalyzingRef.current && !isAnalyzing && engineError == null) {
       setSidebarView(openReviewAfterAnalysisRef.current ? 'review' : 'summary')
+      // The history entry may still name the chapter the game was loaded from (see openChapter);
+      // going back to it has to show the summary that is there now.
+      const state = window.history.state as { chapter?: string } | null
+      if (!openReviewAfterAnalysisRef.current && state?.chapter) {
+        window.history.replaceState({ ...state, chapter: undefined }, '')
+      }
       openReviewAfterAnalysisRef.current = false
     }
     wasAnalyzingRef.current = isAnalyzing
