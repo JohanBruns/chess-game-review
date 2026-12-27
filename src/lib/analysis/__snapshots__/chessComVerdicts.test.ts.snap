@@ -1,0 +1,95 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`special classes vs chess.com, move by move > Brilliant: comparison 1`] = `
+{
+  "extra": [
+    "188329539748 25.Rxd6 (Excellent / Brilliant)",
+  ],
+  "hits": [
+    "189920089090 20.Rxg7+ (Brilliant / Brilliant)",
+    "190986597684 14...Bh3 (Brilliant / Brilliant)",
+  ],
+  "missing": [
+    "186802407056 19.Bxa5 (Brilliant / Good)",
+  ],
+}
+`;
+
+exports[`special classes vs chess.com, move by move > Great: comparison 1`] = `
+{
+  "extra": [
+    "189547222114 25...Kb7 (Best / Great)",
+  ],
+  "hits": [
+    "187351960754 25.Qxd5+ (Great / Great)",
+    "188329539748 12.Qxc6+ (Great / Great)",
+    "189547222114 10.Nxd4 (Great / Great)",
+    "189547222114 23...Kc6 (Great / Great)",
+  ],
+  "missing": [
+    "187087528140 7...Bxc5 (Great / Best)",
+    "187087528140 12...Qxa2 (Great / Inaccuracy)",
+    "187351960754 16...Bxb2 (Great / Best)",
+    "187351960754 23...Ne4 (Great / Excellent)",
+    "188017195752 10...Nxe5 (Great / Best)",
+    "188017195752 17...Nf3+ (Great / Best)",
+    "188017195752 35...Rxc6 (Great / Best)",
+    "188017195752 39.Bxe2 (Great / Good)",
+    "188017195752 52.Be2# (Great / Best)",
+    "189547222114 11.Nd5 (Great / Best)",
+    "189547222114 18.Bb4 (Great / Best)",
+    "189920089090 10.Qxf3 (Great / Best)",
+    "189920089090 22.Rg1 (Great / Excellent)",
+    "190986597684 13.Nxe5 (Great / Best)",
+    "190986597684 16...Bxf1 (Great / Best)",
+  ],
+}
+`;
+
+exports[`special classes vs chess.com, move by move > Miss: comparison 1`] = `
+{
+  "extra": [
+    "186802407056 14.f4 (Blunder / Miss)",
+    "187351960754 19...a5 (Blunder / Miss)",
+    "189547222114 19.Bxe7+ (Mistake / Miss)",
+  ],
+  "hits": [
+    "186802407056 7.Qf3 (Miss / Miss)",
+    "186802407056 13...g6 (Miss / Miss)",
+    "186802407056 14...Nd7 (Miss / Miss)",
+    "187351960754 18...Bxd5 (Miss / Miss)",
+    "187351960754 19.a3 (Miss / Miss)",
+    "187351960754 20.Rxb5 (Miss / Miss)",
+    "187351960754 20...a4 (Miss / Miss)",
+    "187351960754 21.Qd2 (Miss / Miss)",
+    "187351960754 21...f5 (Miss / Miss)",
+    "187351960754 22.Ne3 (Miss / Miss)",
+    "187351960754 22...Nf6 (Miss / Miss)",
+    "187351960754 23.c3 (Miss / Miss)",
+    "188017195752 41.Bd3 (Miss / Miss)",
+    "188017195752 42.Bb5 (Miss / Miss)",
+    "188017195752 49.Be2+ (Miss / Miss)",
+    "188017195752 51.f4 (Miss / Miss)",
+    "189547222114 19...Ke8 (Miss / Miss)",
+    "189547222114 20.Bc5+ (Miss / Miss)",
+    "189547222114 25.Be7+ (Miss / Miss)",
+    "189547222114 26...Ka6 (Miss / Miss)",
+    "189920089090 17.Kb1 (Miss / Miss)",
+    "189920089090 18...Qb4 (Miss / Miss)",
+    "190986597684 11...Qg6 (Miss / Miss)",
+  ],
+  "missing": [
+    "186802407056 7...Qe7 (Miss / Inaccuracy)",
+    "186802407056 9.Nge2 (Miss / Inaccuracy)",
+    "186802407056 10.exd5 (Miss / Inaccuracy)",
+    "187087528140 11...Qa5 (Miss / Inaccuracy)",
+    "188017195752 40.Bf1 (Miss / Mistake)",
+    "189547222114 4.dxe6 (Miss / Inaccuracy)",
+    "189547222114 24...b6 (Miss / Mistake)",
+    "189547222114 28.Rd5+ (Miss / Good)",
+    "189547222114 30.Rd4+ (Miss / Inaccuracy)",
+    "189920089090 8...Nxf3+ (Miss / Inaccuracy)",
+    "190986597684 5...Nge7 (Miss / Good)",
+  ],
+}
+`;

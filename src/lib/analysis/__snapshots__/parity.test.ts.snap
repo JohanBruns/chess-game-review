@@ -26,7 +26,7 @@ exports[`classification snapshot > 170984117356 1`] = `
     "black": 59.9,
     "white": 70.6,
   },
-  "classes": "kkkkkkkgBBiBgBigBgEBmmgBBgBgmmEEBBBXxEBBBXGgBf!fB",
+  "classes": "kkkkkkkgBBiBgBigBgEBmxgBBgBgmxEEBBBXxEBBBXGgBf!fB",
 }
 `;
 
@@ -36,7 +36,7 @@ exports[`classification snapshot > 170988770322 1`] = `
     "black": 78.7,
     "white": 72.5,
   },
-  "classes": "kkkEBBBBgiBXGgxBGgmEBmBBBggBBEggEgmGiBBmBgBEBEEgXEXmEmXGBiiBiBBiBEiBEEBBEBBBEEEEEEEBEEBEBEfBEBBBfEEEfEEEEBBE",
+  "classes": "kkkEBBBBgiBXGgxBGgmEBmBBBggBBEggEgmGiBBmBgBEBEEgXEXxEmXGBiiBiBBiBEiBEEBBEBBBEEEEEEEBEEBEBEfBEBBBfEEEfEEEEBBE",
 }
 `;
 
@@ -46,6 +46,6 @@ exports[`classification snapshot > 171190174548 1`] = `
     "black": 60.2,
     "white": 65.1,
   },
-  "classes": "kkkkkkkkBgBiEBimBBgiXBEEXXXBEgBmmmBBgBEBgXGBEgiBgBBiEBBBmGiBXXBXGEBBBEEEEE",
+  "classes": "kkkkkkkkBgBiEBimBBgiXBEEXxxBEgBmmxBBgBEBgXGBEgiBgBBiEBBBmGiBXxBXGEBBBEEEEE",
 }
 `;
