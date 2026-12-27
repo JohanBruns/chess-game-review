@@ -126,6 +126,13 @@ describe('detectThemes', () => {
     expect(missed!.description).toContain('checkmate')
   })
 
+  it('calls a missed mate in several moves a forced mate, not checkmate', () => {
+    const fenBefore = '7k/8/8/8/8/8/R7/1R2K3 w - - 0 1'
+    const move = playMove(fenBefore, 'Kd1')
+    const themes = detectThemes(move, evalOf({ mate: 2 }), evalOf({ cp: 900 }), buildBestPreview(fenBefore, 'Ra7'))
+    expect(themes.find(t => t.kind === 'missedMate')!.description).toBe('Ra7 would have forced mate in 2')
+  })
+
   it('flags a missed win when a clearly winning position slips to equal', () => {
     // No mate; mover was winning (+5) before, equal (0) after.
     const fenBefore = '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1'

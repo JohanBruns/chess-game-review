@@ -97,7 +97,9 @@ export function detectThemes(
   if (mateBefore !== null && mateBefore > 0 && !(mateAfter !== null && mateAfter > 0)) {
     themes.push({
       kind: 'missedMate',
-      description: bestPreview ? `${bestPreview.san} was checkmate` : 'a forced mate was missed',
+      description: !bestPreview ? 'a forced mate was missed'
+        : bestPreview.san.endsWith('#') ? `${bestPreview.san} was checkmate`
+        : `${bestPreview.san} would have forced mate in ${mateBefore}`,
       highlight: { squares: bestArrow ? [bestArrow.from, bestArrow.to] : [], arrows: bestArrow ? [bestArrow] : [] },
     })
   }
