@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildPgnFromCallbackGame } from './chesscom'
-import { describeLoadError, readPgn } from './pgn'
+import { describeLoadError, playerName, readPgn } from './pgn'
 
 describe('readPgn', () => {
   it('reads on after a ; comment, which ends with its line', () => {
@@ -33,6 +33,16 @@ describe('readPgn', () => {
     const chess = readPgn('% exported by a tool\n[White "Anna"]\n\n1. e4 e5\n% 1. d4 d5\n2. Nf3 *')
     expect(chess.getHeaders()).toMatchObject({ White: 'Anna' })
     expect(chess.history()).toEqual(['e4', 'e5', 'Nf3'])
+  })
+})
+
+describe('playerName', () => {
+  it('knows no name when the PGN has none, an empty one or "?"', () => {
+    const name = (tags: string) => playerName(readPgn(`${tags}\n\n1. e4 e5 *`).getHeaders().White)
+    expect(name('')).toBeUndefined()
+    expect(name('[White ""]')).toBeUndefined()
+    expect(name('[White "?"]')).toBeUndefined()
+    expect(name('[White "Paul Morphy"]')).toBe('Paul Morphy')
   })
 })
 

@@ -21,6 +21,11 @@ export function readPgn(pgn: string): Chess {
   return chess
 }
 
+// The name in a White/Black tag, if there is one: chess.js fills a missing tag with "?".
+export function playerName(tag: string | null | undefined): string | undefined {
+  return tag && tag !== '?' ? tag : undefined
+}
+
 function withoutComments(pgn: string): string {
   return pgn
     .trim()

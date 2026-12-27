@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import type { Move } from 'chess.js'
 import { parseClocks, parseTimeControl, moveTimes as computeMoveTimes, type TimeControl } from '../lib/analysis/clocks'
-import { describeLoadError, readPgn } from '../lib/pgn'
+import { describeLoadError, playerName, readPgn } from '../lib/pgn'
 
 const DEFAULT_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -79,8 +79,8 @@ export function useGame() {
       const headers = chess.header()
       const whiteElo = parseElo(headers.WhiteElo)
       const blackElo = parseElo(headers.BlackElo)
-      const whiteName = headers.White || undefined
-      const blackName = headers.Black || undefined
+      const whiteName = playerName(headers.White)
+      const blackName = playerName(headers.Black)
       const result = headers.Result || undefined
       const clocks = parseClocks(pgn)
       const timeControl = parseTimeControl(headers.TimeControl)
