@@ -4,7 +4,7 @@ import webpush from 'web-push'
 // Lives here, not next to the function: every file under api/ is deployed as its own Vercel function.
 import { GET } from '../../api/share-push.ts'
 import { parseSharedGame } from './chesscom'
-import { encodeShareToken, generateVapidKeys, readSharePushState, takePendingShare, type ShareTokenParts } from './sharePush'
+import { enableSharePush, encodeShareToken, generateVapidKeys, readSharePushState, takePendingShare, type ShareTokenParts } from './sharePush'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -49,6 +49,16 @@ describe('readSharePushState', () => {
     vi.stubGlobal('navigator', { userAgent, maxTouchPoints, standalone, ...(push && { serviceWorker: {} }) })
     vi.stubGlobal('window', { matchMedia: () => ({ matches: standalone }), ...(push && { PushManager: {}, Notification: {} }) })
     expect(await readSharePushState()).toBe(state)
+  })
+})
+
+describe('enableSharePush', () => {
+  it.each([
+    { answer: 'denied', reason: 'denied' },
+    { answer: 'default', reason: 'dismissed' },
+  ])('permission prompt answered with $answer: $reason', async ({ answer, reason }) => {
+    vi.stubGlobal('Notification', { requestPermission: async () => answer })
+    expect(await enableSharePush()).toEqual({ ok: false, reason })
   })
 })
 
