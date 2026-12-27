@@ -166,8 +166,8 @@ export function SummaryView({
           <GridRow
             className="pt-2"
             label=""
-            left={<span className="text-[13px] font-bold text-white truncate">{whiteName}</span>}
-            right={<span className="text-[13px] font-bold text-white truncate">{blackName}</span>}
+            left={<span className="px-1 text-[13px] font-bold text-white truncate">{whiteName}</span>}
+            right={<span className="px-1 text-[13px] font-bold text-white truncate">{blackName}</span>}
           />
           <GridRow
             className="pt-2"
