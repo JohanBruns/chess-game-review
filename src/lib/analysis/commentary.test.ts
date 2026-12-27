@@ -32,6 +32,16 @@ describe('buildCommentary', () => {
     expect(tokens.some(t => t.text === '.')).toBe(true)
   })
 
+  it('keeps a pawn move at the start lowercase (bxa6 is not a bishop move)', () => {
+    const missedWin = (san: string): TacticalTheme => ({
+      kind: 'missedWin', description: `${san} was much stronger`, highlight: { squares: [], arrows: [] },
+    })
+    const text = (san: string) => buildCommentary({ classification: 'Miss', themes: [missedWin(san)] })[0].text
+    expect(text('bxa6')).toBe('bxa6 was much stronger')
+    expect(text('e4')).toBe('e4 was much stronger')
+    expect(text('Bxa6')).toBe('Bxa6 was much stronger')
+  })
+
   it('drops themes that do not fit the move quality (a Best move keeps no negative theme)', () => {
     const tokens = buildCommentary({ classification: 'Best', themes: [hangingTheme] })
     expect(tokens).toEqual([])

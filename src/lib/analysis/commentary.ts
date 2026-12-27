@@ -23,7 +23,9 @@ function allowedKinds(cls: MoveClass): Set<ThemeKind> {
   return new Set(POSITIVE) // Good / Book / Forced — usually no notable theme, falls back to the headline
 }
 
+// Leaves a leading pawn move alone: "bxa6" with a capital B would be a bishop move.
 function capitalize(s: string): string {
+  if (/^[a-h]x?[a-h]?[1-8]/.test(s)) return s
   return s.length > 0 ? s[0].toUpperCase() + s.slice(1) : s
 }
 
