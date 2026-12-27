@@ -236,8 +236,8 @@
    "mate": null,
    "bestMoveSan": "Rad8",
    "pv": "Rad8 Nd4 Nxd4 exd4 Be5 Bxg4 Rxd4 Qf3 Nxg4 g3",
-   "secondBestCp": 16,
-   "secondBestMoveSan": "Rfe8",
+   "secondBestCp": null,
+   "secondBestMoveSan": null,
    "thirdBestCp": null,
    "thirdBestMoveSan": null
   },

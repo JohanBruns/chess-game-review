@@ -299,15 +299,42 @@ function isForcedMove(move: Move): boolean {
 const RATING_LENIENT_MAX = 1600
 const RATING_STRICT_MIN = 2000
 
+// The lenient Great values are measured against chess.com's verdict for every move of 28 games
+// rated 260-860 (chessComVerdicts.test.ts). At that level chess.com gives Great far more freely
+// than the older rule did:
+// - right after an opponent's error, to the best move of a position that is about level or
+//   better, as soon as the alternative is 5 win% worse;
+// - otherwise to the best move that keeps an advantage when the alternative costs 12 win%, even
+//   if that alternative is not losing. The only move of a level or worse position is just Best.
+// There is only one such game from higher ratings, so those tiers keep the older thresholds.
 interface RatingThresholds {
-  brilliantLossMax: number       // Brilliant gate, normally `loss <= 2`
-  greatOnlyMoveGapMin: number    // Great "only good move" branch, normally gap >= 30 win%
-  greatNearBestLossMax: number   // Great swing branches' isNearBest, normally `loss <= 1.5`
+  brilliantLossMax: number         // Brilliant gate, normally `loss <= 2`
+  greatNearBestLossMax: number     // Great swing branches' isNearBest, normally `loss <= 1.5`
+  greatHeldLossMax: number         // Great gap branches: the most the move itself may lose
+  greatRefutationGapMin: number    // Great "refutation" branch: win% gap to the second-best line
+  greatRefutationWinPctMin: number // ... and win% the best move must reach
+  greatOnlyMoveGapMin: number      // Great "only good move" branch: the same gap
+  greatOnlyMoveWinPctMin: number   // ... win% the best move must reach
+  greatOnlyMoveSecondMax: number   // ... and win% the second-best line must stay below
 }
 
-const NEUTRAL_RATING_THRESHOLDS: RatingThresholds = { brilliantLossMax: 2, greatOnlyMoveGapMin: 30, greatNearBestLossMax: 1.5 }
-const LENIENT_RATING_THRESHOLDS: RatingThresholds = { brilliantLossMax: 3, greatOnlyMoveGapMin: 25, greatNearBestLossMax: 2.5 }
-const STRICT_RATING_THRESHOLDS: RatingThresholds = { brilliantLossMax: 1, greatOnlyMoveGapMin: 35, greatNearBestLossMax: 1.0 }
+const NEUTRAL_RATING_THRESHOLDS: RatingThresholds = {
+  brilliantLossMax: 2, greatNearBestLossMax: 1.5, greatHeldLossMax: Infinity,
+  greatRefutationGapMin: 15, greatRefutationWinPctMin: 0,
+  greatOnlyMoveGapMin: 30, greatOnlyMoveWinPctMin: 0, greatOnlyMoveSecondMax: 50,
+}
+// greatHeldLossMax: even the engine's first choice can lose a lot once it is on the board (20.b4
+// in 184149603540 drops from 42 to 30 win%) — it saves nothing. Up to 2.5 is search noise.
+const LENIENT_RATING_THRESHOLDS: RatingThresholds = {
+  brilliantLossMax: 3, greatNearBestLossMax: 2.5, greatHeldLossMax: 2.5,
+  greatRefutationGapMin: 5, greatRefutationWinPctMin: 40,
+  greatOnlyMoveGapMin: 12, greatOnlyMoveWinPctMin: 55, greatOnlyMoveSecondMax: 100,
+}
+const STRICT_RATING_THRESHOLDS: RatingThresholds = {
+  brilliantLossMax: 1, greatNearBestLossMax: 1.0, greatHeldLossMax: Infinity,
+  greatRefutationGapMin: 15, greatRefutationWinPctMin: 0,
+  greatOnlyMoveGapMin: 35, greatOnlyMoveWinPctMin: 0, greatOnlyMoveSecondMax: 50,
+}
 
 function ratingThresholds(rating?: number): RatingThresholds {
   if (rating == null) return NEUTRAL_RATING_THRESHOLDS
@@ -315,12 +342,6 @@ function ratingThresholds(rating?: number): RatingThresholds {
   if (rating > RATING_STRICT_MIN) return STRICT_RATING_THRESHOLDS
   return NEUTRAL_RATING_THRESHOLDS
 }
-
-// Great — "refutation" branch: the minimum win%-gap (mover perspective) between the engine's
-// best move and its second-best line for a best-move-right-after-an-opponent-blunder to earn
-// Great. Lower than the "only good move" gap because chess.com rewards finding the refutation
-// even when the 2nd-best alternative is still playable; kept above ordinary recapture noise.
-const REFUTATION_GAP_MIN = 15
 
 // Escape hatch for the winPctBefore < 90 cap below: even in an already-won position, the
 // engine-best move right after a blunder is still Great when it is the UNIQUELY critical
@@ -397,10 +418,14 @@ function judgeMove(
   // The two Great branches that compare the best move with the second-best line, up to that
   // comparison. The gap between the two can be at most the best line's own win%, so below a
   // branch's minimum gap the second line cannot matter.
-  const greatBase = !isTrivialRecapture && isEngineBestMove && bestCp != null && winPctBefore != null
-  const refutationOpen = greatBase && opponentBlundered && winPct(bestCp) >= REFUTATION_GAP_MIN
+  const greatBase = !isTrivialRecapture && isEngineBestMove && loss <= rt.greatHeldLossMax &&
+    bestCp != null && winPctBefore != null
+  const refutationOpen =
+    greatBase && opponentBlundered &&
+    winPct(bestCp) >= Math.max(rt.greatRefutationGapMin, rt.greatRefutationWinPctMin)
   const onlyMoveOpen =
-    greatBase && winPctBefore < GREAT_ONLY_MOVE_WINPCT_MAX && winPct(bestCp) >= rt.greatOnlyMoveGapMin
+    greatBase && winPctBefore < GREAT_ONLY_MOVE_WINPCT_MAX &&
+    winPct(bestCp) >= Math.max(rt.greatOnlyMoveGapMin, rt.greatOnlyMoveWinPctMin)
   const secondLineMatters = brilliantButForSecondLine || refutationOpen || onlyMoveOpen
   const verdict = (classification: MoveClass): Verdict => ({ classification, secondLineMatters })
 
@@ -413,26 +438,25 @@ function judgeMove(
   // with a clear win%-gap to the second-best line. Unlike the "only good move" branch below,
   // this does NOT require the 2nd-best to be losing — chess.com awards Great for finding the
   // punishing move even when a calmer alternative would also keep an edge. Trivial recaptures
-  // (just taking back what the opponent captured on the same square) are excluded.
+  // (taking back no more than the opponent just captured on the same square) are excluded.
   if (refutationOpen && secondBestCp != null) {
     const gap = winPct(bestCp) - winPct(secondBestCp)
-    // Fire when the move is meaningfully the right one (gap >= REFUTATION_GAP_MIN) AND either
+    // Fire when the move is meaningfully the right one (gap >= greatRefutationGapMin) AND either
     // the position wasn't already trivially won, OR it is the uniquely critical continuation
     // even in a won position (very large gap — see REFUTATION_ONLY_MOVE_GAP).
-    if (gap >= REFUTATION_GAP_MIN && (winPctBefore < 90 || gap >= REFUTATION_ONLY_MOVE_GAP)) {
+    if (gap >= rt.greatRefutationGapMin && (winPctBefore < 90 || gap >= REFUTATION_ONLY_MOVE_GAP)) {
       return verdict('Great')
     }
   }
 
-  // Great: clearly best move where the 2nd-best alternative is a genuinely bad,
-  // no-longer-favored outcome (winPct < 50) AND the gap is well past Blunder-scale
-  // (>= 30 win%-points, vs. the existing >20-loss Blunder cutoff) — i.e. missing
-  // this move would have been a serious, critical-position error, not just
-  // "slightly less good while still comfortably winning either way".
+  // Great — "only good move": the best move is worth clearly more than any other. By default
+  // the 2nd-best alternative must be a genuinely bad, no-longer-favored outcome (winPct < 50)
+  // and the gap well past Blunder-scale (>= 30 win%-points); below 1600 keeping an advantage
+  // that every other move gives away in part is enough (see RatingThresholds).
   if (
     onlyMoveOpen && secondBestCp != null &&
     winPct(bestCp) - winPct(secondBestCp) >= rt.greatOnlyMoveGapMin &&
-    winPct(secondBestCp) < 50
+    winPct(secondBestCp) < rt.greatOnlyMoveSecondMax
   ) return verdict('Great')
 
   // Great — swing branches: a near-best move (not necessarily THE top engine move)
@@ -614,9 +638,14 @@ function runAnalyses(
     const opponentBlundered = prevClass === 'Mistake' || prevClass === 'Blunder' || prevClass === 'Miss'
 
     // Trivial recapture: this move and the opponent's previous move both capture on the same
-    // square (just restoring material) — excluded from Great.
+    // square and it only restores material — excluded from Great. Taking back more than was lost
+    // is not trivial: 4...Kxf7 after 4.Bxf7+ (188905362084) wins a bishop for a pawn, Great.
     const prevMove = i > 0 ? moves[i - 1] : undefined
-    const isTrivialRecapture = !!(prevMove?.captured && moves[i].captured && prevMove.to === moves[i].to)
+    const captured = moves[i].captured
+    const isTrivialRecapture = !!(
+      prevMove?.captured && captured && prevMove.to === moves[i].to &&
+      PIECE_VAL[captured] <= PIECE_VAL[prevMove.captured]
+    )
 
     const { classification, secondLineMatters } = judgeMove(
       loss,

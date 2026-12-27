@@ -61,10 +61,12 @@ const CLASS_CODE: Record<MoveClass, string> = {
 }
 
 describe('chess.com parity (Brilliant/Great)', () => {
-  it('171190174548: no Brilliant, Great exactly on the three refutations', () => {
+  // 18.Nxf6+ is only Best on chess.com: the price of the lenient refutation gap, which finds many
+  // more Greats than it invents (chessComVerdicts.test.ts).
+  it('171190174548: no Brilliant, Great on the three refutations and one extra', () => {
     const { brilliant, great } = analyze(g171190174548)
     expect(brilliant).toEqual([])
-    expect(great).toEqual(['22.Bxf8', '29...Kg6', '33.Rc4'])
+    expect(great).toEqual(['18.Nxf6+', '22.Bxf8', '29...Kg6', '33.Rc4'])
   })
 
   it('147779282758: 10...Bxh2+ is Brilliant', () => {

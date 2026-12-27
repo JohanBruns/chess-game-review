@@ -44,7 +44,7 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
     "countsDiff": {
       "Best": [
         16,
-        11,
+        10,
       ],
       "Excellent": [
         4,
@@ -52,10 +52,6 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
       ],
       "Good": [
         1,
-        3,
-      ],
-      "Great": [
-        4,
         3,
       ],
       "Inaccuracy": [
@@ -82,7 +78,7 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
     "countsDiff": {
       "Best": [
         8,
-        6,
+        5,
       ],
       "Blunder": [
         1,
@@ -95,10 +91,6 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
       "Good": [
         5,
         2,
-      ],
-      "Great": [
-        1,
-        0,
       ],
       "Inaccuracy": [
         1,
@@ -122,10 +114,6 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
       "ours": 73.4,
     },
     "countsDiff": {
-      "Best": [
-        6,
-        7,
-      ],
       "Excellent": [
         4,
         5,
@@ -133,10 +121,6 @@ exports[`Game Rating calibration against chess.com > comparison table 1`] = `
       "Good": [
         3,
         5,
-      ],
-      "Great": [
-        1,
-        0,
       ],
       "Inaccuracy": [
         1,

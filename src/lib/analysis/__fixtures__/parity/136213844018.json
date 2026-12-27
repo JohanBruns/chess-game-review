@@ -276,8 +276,8 @@
    "mate": null,
    "bestMoveSan": "Qxd5",
    "pv": "Qxd5 exd5 g4 Bg6 c3 h5 Kg2 O-O-O Be3 hxg4",
-   "secondBestCp": null,
-   "secondBestMoveSan": null,
+   "secondBestCp": -126,
+   "secondBestMoveSan": "g4",
    "thirdBestCp": null,
    "thirdBestMoveSan": null
   },
