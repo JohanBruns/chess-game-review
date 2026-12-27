@@ -177,7 +177,9 @@ export function BoardPanel({
     : null
 
   return (
-    <div className="w-full h-full relative">
+    // react-chessboard sets touch-action: none on every piece, for dragging. While nothing can be
+    // moved, a finger on a piece must scroll the page like on an empty square.
+    <div className={`w-full h-full relative ${interactive ? '' : '[&_[data-piece]]:touch-auto!'}`}>
       <Chessboard
         options={{
           position: fen,

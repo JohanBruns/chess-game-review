@@ -221,13 +221,14 @@ export function ReviewView({
         start={{ icon: <IconArrowLeft />, label: 'Back to summary', onClick: onBack }}
       />
 
-      <div className="flex-1 min-h-0 flex flex-col p-6 md:px-4 md:pt-4 md:pb-0 short:pt-2 short:px-3">
+      <div className="flex-1 min-h-0 flex flex-col p-6 md:px-4 md:pt-4 md:pb-0 short:pt-2 short:px-3 short:overflow-y-auto">
         <div className="shrink-0 flex flex-col gap-2">
           {/* Phones show the coach above the board instead (App's top strip). */}
           {coachEnabled && (
             // chess.com reserves a fixed 156px for the coach so the buttons below never jump
-            // between short and long comments.
-            <div className="hidden md:block min-h-[156px] short:min-h-0">
+            // between short and long comments. On a flat screen the retry box takes its place, as it
+            // does above the phone board: there's no room for both.
+            <div className={`hidden md:block min-h-[156px] short:min-h-0 ${inRetry ? 'short:hidden' : ''}`}>
               <ReviewCoach
                 active={active}
                 headline={headline}

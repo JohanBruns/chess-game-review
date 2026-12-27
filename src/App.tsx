@@ -98,6 +98,8 @@ const AUTOPLAY_INTERVAL_MS = 1500
 // The longest ?… the address bar gets. Servers refuse longer addresses on a reload (from about
 // 14 KB); a PGN that doesn't fit is kept in the history entry instead.
 const MAX_QUERY_LENGTH = 8000
+// The phone layout: the same query as the `max-md:` variant in index.css.
+const PHONE_LAYOUT = '(width < 35.5rem), ((width < 48rem) and (height >= 32rem))'
 
 function App() {
   const {
@@ -1118,7 +1120,7 @@ function App() {
   const inSummary = sidebarView === 'summary' && hasReview && !takeover
   // While the summary hides the board (max-md:hidden below), it is not rendered at all:
   // react-chessboard measures its squares on every position change and throws at zero width.
-  const boardHidden = useMediaQuery('(width < 48rem)') && inSummary
+  const boardHidden = useMediaQuery(PHONE_LAYOUT) && inSummary
   const inReview = sidebarView === 'review' && hasReview && !takeover
   const explaining = inReview && reviewSub === 'explain'
   const phoneMenu: FooterAction[] = [
@@ -1276,7 +1278,7 @@ function App() {
       <div className={`shrink-0 flex ${inSummary ? 'max-md:hidden' : ''}`}>
         <div className="flex-1 min-w-0 flex flex-col gap-2.5 md:flex-initial">
           <div className={`mx-4 md:mx-0 md:ml-10 md:w-[var(--board)] ${inReview ? 'max-md:hidden' : ''}`}>{playerBar(topSide)}</div>
-          <div className={`flex md:px-0 md:h-[var(--board)] ${inReview ? '' : 'px-px'}`}>
+          <div className={`flex md:px-0 md:h-[var(--board)] ${inReview ? 'phone-review-board' : 'px-px'}`}>
             <div className={`flex self-stretch ${inReview ? 'max-md:hidden' : ''}`}>
               <EvalBar evalResult={boardView.evalResult} orientation={orientation} />
             </div>
@@ -1447,7 +1449,7 @@ function App() {
                   moveAnalyses={moveAnalyses}
                 />
               }
-              retry={retryPanel && <div className="hidden md:block shrink-0 pt-2">{retryPanel}</div>}
+              retry={retryPanel && <div className="hidden md:block shrink-0 pt-2 short:order-first short:pt-0 short:pb-2">{retryPanel}</div>}
             />
           ) : (
             <div className="flex flex-col flex-1 min-h-0 short:overflow-y-auto animate-chapter-fade-in">
