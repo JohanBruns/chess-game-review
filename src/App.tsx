@@ -1003,6 +1003,8 @@ function App() {
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
+      // An open dialog has the keyboard to itself (useModalDialog).
+      if (settingsOpen || themeOpen) return
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return
       // Practice / puzzle modes own the board — main-line keyboard nav is disabled so the arrow
       // keys don't desync useGame's ply from the position shown during a practice game.
@@ -1029,7 +1031,7 @@ function App() {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [goToFirst, goToPrev, goToNext, goToLast, handleFlip, reviewSub, sidebarView, canGoNext, handleLinePrev, handleLineNext, handleGotIt, playout.active, puzzles.active])
+  }, [goToFirst, goToPrev, goToNext, goToLast, handleFlip, reviewSub, sidebarView, canGoNext, handleLinePrev, handleLineNext, handleGotIt, playout.active, puzzles.active, settingsOpen, themeOpen])
 
   // What the board column shows — the current position, or whichever mode owns the board
   // (practice > puzzle > retry > best/explain preview). See lib/boardView.ts for the rules.
