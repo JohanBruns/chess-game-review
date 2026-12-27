@@ -34,6 +34,8 @@ interface SummaryViewProps {
   blackName: string
   whiteSummary: GameSummary
   blackSummary: GameSummary
+  // The color the user played, when known.
+  userSide: 'white' | 'black' | null
   moves: Move[]
   evalResults: (EvalResult | null)[]
   moveAnalyses: MoveAnalysis[] | null
@@ -93,6 +95,7 @@ export function SummaryView({
   blackName,
   whiteSummary,
   blackSummary,
+  userSide,
   moves,
   evalResults,
   moveAnalyses,
@@ -144,7 +147,7 @@ export function SummaryView({
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="p-4 pb-2 md:p-6 md:pb-2">
           <div className="mb-4">
-            <CoachSpeech align="bottom">{summaryHeadline(whiteSummary, blackSummary)}</CoachSpeech>
+            <CoachSpeech align="bottom">{summaryHeadline(whiteSummary, blackSummary, userSide)}</CoachSpeech>
           </div>
           {note && <p className="mb-4 text-white/72 text-xs">{note}</p>}
 

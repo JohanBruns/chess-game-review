@@ -1368,6 +1368,7 @@ function App() {
               blackName={blackName ?? 'Black'}
               whiteSummary={whiteSummary}
               blackSummary={blackSummary}
+              userSide={detectedSide}
               moves={moves}
               evalResults={evalResults}
               moveAnalyses={moveAnalyses}
