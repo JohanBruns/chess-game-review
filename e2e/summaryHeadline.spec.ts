@@ -11,17 +11,22 @@ const openSummary = async (page: Page, username: string | null) => {
   await expect(page.getByRole('button', { name: 'Start Review' })).toBeVisible({ timeout: 45_000 })
 }
 
+const confetti = (page: Page) => page.locator('.animate-confetti-fall')
+
 test('the summary does not praise the user for the opponent\'s game', async ({ page }) => {
   await openSummary(page, 'Loser')
   await expect(page.getByText("Let's review your game!")).toBeVisible()
+  await expect(confetti(page)).toHaveCount(0)
 })
 
 test('the summary praises the user for their own game', async ({ page }) => {
   await openSummary(page, 'Winner')
   await expect(page.getByText(/^You .*Let's review!$/)).toBeVisible()
+  await expect(confetti(page)).not.toHaveCount(0)
 })
 
 test('the summary names the side when the user is unknown', async ({ page }) => {
   await openSummary(page, null)
   await expect(page.getByText(/^Black .*Let's review!$/)).toBeVisible()
+  await expect(confetti(page)).not.toHaveCount(0)
 })
