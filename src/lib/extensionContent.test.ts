@@ -7,7 +7,7 @@ const RUNNING_PGN = '[Event "x"]\n[Result "*"]\n\n1. e4 e5 *'
 
 // What the popup gets for the game on screen. No resign/draw/abort control is in the page.
 // `callback`: chess.com's callback answer (null: 404), `nextPgn`: the PGN in __NEXT_DATA__.
-async function analysisUrl(callback: unknown, nextPgn: string): Promise<{ url?: string; error?: string }> {
+async function analysisUrl(callback: unknown, nextPgn: string, appUrl = 'https://app.test'): Promise<{ url?: string; error?: string }> {
   type Listener = (msg: unknown, sender: unknown, respond: (result: { url?: string; error?: string }) => void) => void
   let listener: Listener | undefined
   const stubs = {
@@ -25,7 +25,7 @@ async function analysisUrl(callback: unknown, nextPgn: string): Promise<{ url?: 
   }
   new Function(...Object.keys(stubs), contentScript)(...Object.values(stubs))
   return new Promise(resolve => {
-    listener!({ type: 'GET_ANALYSIS_URL', settings: { appUrl: 'https://app.test' } }, null, resolve)
+    listener!({ type: 'GET_ANALYSIS_URL', settings: { appUrl } }, null, resolve)
   })
 }
 
@@ -52,5 +52,15 @@ describe('extension content script', () => {
   it('takes the PGN in the page only when it has a result', async () => {
     expect(decodeURIComponent((await analysisUrl(null, FINISHED_PGN)).url!)).toContain(FINISHED_PGN)
     expect((await analysisUrl(null, RUNNING_PGN)).url).not.toContain('pgn=')
+  })
+
+  it.each([
+    ['chess-game-review-drab.vercel.app', 'https://chess-game-review-drab.vercel.app/?pgn='],
+    ['localhost:5173/', 'http://localhost:5173/?pgn='],
+    ['192.168.0.5:5173', 'http://192.168.0.5:5173/?pgn='],
+    ['http://localhost:5173', 'http://localhost:5173/?pgn='],
+  ])('completes an app address without http(s): %s', async (appUrl, start) => {
+    const { url } = await analysisUrl({ game: { moveList: 'mC0K', isFinished: true } }, '', appUrl)
+    expect(url!.startsWith(start)).toBe(true)
   })
 })

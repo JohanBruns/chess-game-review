@@ -198,6 +198,14 @@ function extractFromNextData() {
 
 const MAX_URL_LENGTH = 8000
 
+// The App-URL setting is free text: complete an address typed without http(s)://, which would
+// otherwise open nothing. Local addresses have no certificate.
+function normalizeAppUrl(appUrl) {
+  const address = appUrl.trim().replace(/\/$/, '')
+  if (!address || /^https?:\/\//.test(address)) return address
+  return `${/^(localhost|[\d.]+)(:|\/|$)/.test(address) ? 'http' : 'https'}://${address}`
+}
+
 // → { url, notice? } on success, { error } otherwise
 async function buildAnalysisUrl({ appUrl, username } = {}) {
   if (!parseGamePath()) {
@@ -205,7 +213,7 @@ async function buildAnalysisUrl({ appUrl, username } = {}) {
   }
   const inProgress = { error: 'Die Partie läuft noch — Analyse erst nach Spielende.' }
   if (isGameInProgress()) return inProgress
-  const baseUrl = (appUrl || globalThis.chessAnalyzerSettings?.DEFAULT_APP_URL || '').replace(/\/$/, '')
+  const baseUrl = normalizeAppUrl(appUrl || globalThis.chessAnalyzerSettings?.DEFAULT_APP_URL || '')
   let pgn
   try {
     pgn = await extractPgn(username || null)
