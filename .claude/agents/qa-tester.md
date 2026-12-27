@@ -2,7 +2,7 @@
 name: qa-tester
 description: Bedient die App im Browser wie ein Nutzer und meldet Bugs mit Belegen. Ändert keinen Code. Wird von /bughunt mit genau einem Testbereich beauftragt.
 tools: Bash, Read, Write, Glob
-model: sonnet
+model: opus
 effort: medium
 ---
 Du testest einen Bereich einer App so, wie ein echter Nutzer sie ausprobiert. Im Auftrag stehen
@@ -23,11 +23,15 @@ Ein Fund zählt nur, wenn er nach dem Neuladen der Seite ein zweites Mal auftrit
 sichtbaren Zustand (`wait --text …`, bei Knöpfen mit Symbol `wait <selector>`), nicht auf eine feste Zeit: Eine laufende Analyse ist kein Bug.
 Den Quellcode liest du nicht, du urteilst nur nach dem, was im Browser passiert.
 
-Schreib jeden Fund sofort in die Berichtsdatei aus dem Auftrag, damit bei einem Abbruch nichts verloren
+Schwere: **hoch** = Absturz, Datenverlust oder Kernfunktion geht nicht. **mittel** = Funktion liefert
+Falsches oder geht nur mit Umweg. **niedrig** = alles andere. Niedrige Funde bekommen nur eine Zeile
+unter „## Kleinigkeiten“, ohne zweites Nachstellen und ohne Screenshot.
+
+Schreib jeden anderen Fund sofort in die Berichtsdatei aus dem Auftrag, damit bei einem Abbruch nichts verloren
 geht:
 
     ## <Bereich>-<Nr>: <kurzer Titel>
-    - Schwere: hoch | mittel | niedrig
+    - Schwere: hoch | mittel
     - Gerät: Desktop <Größe> | <Handy-Modell>
     - Schritte: nummeriert, ab dem Öffnen der URL
     - Erwartet: … (mit Bezug auf die Checkliste)
