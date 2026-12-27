@@ -27,8 +27,10 @@ import type { HeadlineParts } from './lib/analysis/review'
 import { detectThemes, type ThemeHighlight } from './lib/analysis/tactics'
 import { buildCommentary } from './lib/analysis/commentary'
 import { explainLine } from './lib/analysis/explain'
+import { moveNumber } from './lib/analysis/moveDisplay'
 import { attemptMove, isBestMove } from './lib/analysis/retry'
 import { extractPuzzles } from './lib/analysis/puzzles'
+import { isWhiteMove } from './lib/analysis/side'
 import { OpeningBadge } from './components/OpeningBadge'
 import { EvalBar, EvalBarHorizontal } from './components/EvalBar'
 import { ReviewCoach, ReviewView } from './components/ReviewView'
@@ -92,6 +94,9 @@ const CANDIDATE_ARROW_COLOR = '#4f9fe8'
 const REFUTATION_ARROW_COLOR = '#5fb0ea'
 // How often "Next" auto-advances while autoplay runs, in the guided Review chapter.
 const AUTOPLAY_INTERVAL_MS = 1500
+// The longest ?… the address bar gets. Servers refuse longer addresses on a reload (from about
+// 14 KB); a PGN that doesn't fit is kept in the history entry instead.
+const MAX_QUERY_LENGTH = 8000
 
 function App() {
   const {
@@ -176,13 +181,12 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   // reviewAs filters which side's ⚡ retry markers show in the move list — 'both' (default)
-  // shows every key moment, 'white'/'black' only that side's (moveIndex parity: even = White,
-  // matching classify.ts's playerAccuracy split).
+  // shows every key moment, 'white'/'black' only that side's.
   const visibleKeyMoments = useMemo(() => {
     if (settings.reviewAs === 'both') return keyMoments
     const wantWhite = settings.reviewAs === 'white'
-    return new Set([...keyMoments].filter(idx => (idx % 2 === 0) === wantWhite))
-  }, [keyMoments, settings.reviewAs])
+    return new Set([...keyMoments].filter(idx => isWhiteMove(idx, moves[idx]?.color) === wantWhite))
+  }, [keyMoments, moves, settings.reviewAs])
 
   const whiteSummary = useMemo(
     () => buildGameSummary(moveAnalyses ?? [], 'white', blackElo),
@@ -212,6 +216,12 @@ function App() {
   useEffect(() => {
     if (wasAnalyzingRef.current && !isAnalyzing && engineError == null) {
       setSidebarView(openReviewAfterAnalysisRef.current ? 'review' : 'summary')
+      // The history entry may still name the chapter the game was loaded from (see openChapter);
+      // going back to it has to show the summary that is there now.
+      const state = window.history.state as { chapter?: string } | null
+      if (!openReviewAfterAnalysisRef.current && state?.chapter) {
+        window.history.replaceState({ ...state, chapter: undefined }, '')
+      }
       openReviewAfterAnalysisRef.current = false
     }
     wasAnalyzingRef.current = isAnalyzing
@@ -635,11 +645,21 @@ function App() {
   // bottom instead of always defaulting to White. Manual PGN paste / ?pgn= links have no
   // reviewingSide to pass here, but still get oriented via the knownUsername render-phase
   // fallback above (matches whiteName/blackName against a known chess-username/URL param).
-  const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black') => {
+  // note: which game "Analyze last game" picked, shown for as long as that game is loaded.
+  const [loadNote, setLoadNote] = useState<string | null>(null)
+  // move: the ply to show once this game is in (?move=N from the address bar).
+  const pendingMoveRef = useRef<number | null>(null)
+  const handleLoadPgn = useCallback((newPgn: string, reviewingSide?: 'white' | 'black', note?: string, move?: number) => {
+    const loaded = loadPgn(newPgn)
+    setSidebarView('setup')
+    // As on every way out of the review: no engine-line preview left on the board.
+    setReviewSub('idle')
+    setExplainStep(0)
+    if (!loaded) return // the game on the board stays, and so does its analysis
+    pendingMoveRef.current = move ?? null
     clearAnalysis()
     setAutoplayOverride(null)
-    loadPgn(newPgn)
-    setSidebarView('setup')
+    setLoadNote(note ?? null)
     if (reviewingSide) {
       setOrientation(reviewingSide)
       setDetectedSide(reviewingSide)
@@ -715,8 +735,11 @@ function App() {
     else setSidebarView('summary')
   }, [])
   const hasReviewRef = useRef(false)
+  const syncAddressRef = useRef(() => {})
   useEffect(() => {
     function handlePopState(e: PopStateEvent) {
+      // The entry gone back to may name a game that has been replaced since.
+      syncAddressRef.current()
       const chapter = (e.state as { chapter?: string } | null)?.chapter
       setReviewSub('idle')
       setExplainStep(0)
@@ -773,50 +796,50 @@ function App() {
   const [linkLoading, setLinkLoading] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
   const linkRequestRef = useRef(0)
-  const handleLoadInput = useCallback((text: string, reviewingSide?: 'white' | 'black') => {
+  const handleLoadInput = useCallback((text: string, reviewingSide?: 'white' | 'black', note?: string, move?: number) => {
     const request = ++linkRequestRef.current
     setLinkError(null)
     const shared = parseSharedGame(text)
     if (!shared) {
       setLinkLoading(false)
-      handleLoadPgn(text, reviewingSide)
+      handleLoadPgn(text, reviewingSide, note, move)
       return
     }
     setLinkLoading(true)
     fetchSharedGamePgn(shared, readStorage(USERNAME_KEY)).then(sharedPgn => {
       if (request !== linkRequestRef.current) return
       setLinkLoading(false)
-      if (sharedPgn) handleLoadPgn(sharedPgn)
+      if (sharedPgn) handleLoadPgn(sharedPgn, undefined, undefined, move)
       else setLinkError('Could not load this chess.com game.')
     })
   }, [handleLoadPgn])
+  const watchLoads = useCallback(() => {
+    const request = linkRequestRef.current
+    return () => request === linkRequestRef.current
+  }, [])
 
   const [initialUsername, setInitialUsername] = useState<string | null>(null)
   const [autoFetch, setAutoFetch] = useState(false)
   const urlParamsHandledRef = useRef(false)
-  // ?move=N from the address bar: the ply to show once the linked game has loaded.
-  const pendingMoveRef = useRef<number | null>(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const pgn = params.get('pgn')
+    const pgn = params.get('pgn') ?? (window.history.state as { pgn?: string } | null)?.pgn
     const game = params.get('game')
     const share = params.get('share')
     const username = params.get('username')
-    const move = Number(params.get('move'))
+    const moveParam = Number(params.get('move'))
+    const move = Number.isInteger(moveParam) && moveParam > 0 ? moveParam : undefined
 
-    if (!urlParamsHandledRef.current && (pgn || game || share) && Number.isInteger(move) && move > 0) {
-      pendingMoveRef.current = move
-    }
     if (!urlParamsHandledRef.current && pgn) {
       urlParamsHandledRef.current = true
-      handleLoadPgn(pgn)
+      handleLoadPgn(pgn, undefined, undefined, move)
     } else if (!urlParamsHandledRef.current && game) {
       urlParamsHandledRef.current = true
-      handleLoadInput(game)
+      handleLoadInput(game, undefined, undefined, move)
     } else if (!urlParamsHandledRef.current && share) {
       urlParamsHandledRef.current = true
-      handleLoadInput(share)
+      handleLoadInput(share, undefined, undefined, move)
     } else if (!urlParamsHandledRef.current && username) {
       urlParamsHandledRef.current = true
       setInitialUsername(username)
@@ -836,28 +859,41 @@ function App() {
 
   // Keep the address bar on the game and move being looked at, so a reload, a bookmark or a
   // copied address opens the same spot: ?game=<chess.com id> when the PGN names its chess.com
-  // game (dropping the one-off ?share= / ?username= it was loaded through), plus ?move=N. A ?pgn=
-  // stays only while it is still the game on the board. replaceState keeps the chapter history.
-  useEffect(() => {
-    if (!isLoaded) return
+  // game (dropping the one-off ?share= / ?username= it was loaded through), else ?pgn=, plus
+  // ?move=N. replaceState keeps the chapter history. A PGN too long for the address goes into the
+  // history entry, which at least survives a reload.
+  const syncAddress = useCallback(() => {
+    if (!isLoaded || !pgn) return
     const url = new URL(window.location.href)
     const params = url.searchParams
-    if (params.has('pgn') && params.get('pgn') !== pgn) params.delete('pgn')
-    const gameId = params.has('pgn') ? null : chessComGameId(pgn)
-    if (gameId) {
-      params.set('game', gameId)
-      for (const key of ['share', 'username', 'autofetch']) params.delete(key)
-    } else {
-      params.delete('game')
-    }
+    const gameId = params.get('pgn') === pgn ? null : chessComGameId(pgn)
     if (currentPly > 0) params.set('move', String(currentPly))
     else params.delete('move')
+    let longPgn: string | undefined
+    if (gameId) {
+      params.set('game', gameId)
+      for (const key of ['pgn', 'share', 'username', 'autofetch']) params.delete(key)
+    } else {
+      params.delete('game')
+      if (params.get('pgn') !== pgn) {
+        params.set('pgn', pgn)
+        if (params.toString().length > MAX_QUERY_LENGTH) {
+          params.delete('pgn')
+          longPgn = pgn
+        }
+      }
+    }
     const query = params.toString()
     const next = `${url.pathname}${query ? `?${query}` : ''}${url.hash}`
-    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-      window.history.replaceState(window.history.state, '', next)
+    const state = window.history.state as { pgn?: string } | null
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}` || state?.pgn !== longPgn) {
+      window.history.replaceState({ ...state, pgn: longPgn }, '', next)
     }
   }, [isLoaded, pgn, currentPly])
+  useEffect(() => {
+    syncAddressRef.current = syncAddress
+    syncAddress()
+  }, [syncAddress])
 
   // "Open the app and the last game is there" (settings.openNewestGame, lib/newestGame.ts): the
   // saved username's newest chess.com game loads on a cold start and when the app comes back
@@ -1143,7 +1179,7 @@ function App() {
     <PlayerBar
       name={(side === 'white' ? whiteName : blackName) ?? (side === 'white' ? 'White' : 'Black')}
       elo={side === 'white' ? whiteElo : blackElo}
-      clockSeconds={isLoaded ? remainingClockSeconds(clocks, currentPly, side, timeControl) : null}
+      clockSeconds={isLoaded ? remainingClockSeconds(clocks, currentPly, side, timeControl, moves[0]?.color === 'b' ? 'black' : 'white') : null}
       side={side}
       active={sideToMove === side}
       fen={boardView.fen}
@@ -1307,7 +1343,7 @@ function App() {
               sideToMove={puzzles.current ? (puzzles.current.fenBefore.split(' ')[1] as 'w' | 'b') : null}
               classification={puzzles.current?.classification ?? null}
               playedSan={puzzles.current?.playedSan ?? null}
-              moveNumber={puzzles.current ? Math.floor(puzzles.current.moveIndex / 2) + 1 : null}
+              moveNumber={puzzles.current ? moveNumber({ before: puzzles.current.fenBefore }) : null}
               attempt={puzzles.attempt}
               revealed={puzzles.revealed}
               bestSan={puzzles.current?.bestSan ?? null}
@@ -1322,6 +1358,7 @@ function App() {
               blackName={blackName ?? 'Black'}
               whiteSummary={whiteSummary}
               blackSummary={blackSummary}
+              moves={moves}
               evalResults={evalResults}
               moveAnalyses={moveAnalyses}
               currentPly={currentPly}
@@ -1331,6 +1368,7 @@ function App() {
               puzzleCount={puzzleList.length}
               onStartPuzzles={handleStartPuzzles}
               winner={winner}
+              note={loadNote}
               opening={opening}
               phoneMenu={<PhoneMenu actions={phoneMenu} placement="down" />}
             />
@@ -1371,6 +1409,7 @@ function App() {
               }
               graph={
                 <LazyEvalGraph
+                  moves={moves}
                   evalResults={evalResults}
                   currentPly={currentPly}
                   onSelectPly={goToPly}
@@ -1392,7 +1431,9 @@ function App() {
               />
               <GamePicker
                 onLoad={handleLoadInput}
+                watchLoads={watchLoads}
                 error={linkError ?? error}
+                note={loadNote}
                 loading={linkLoading}
                 initialUsername={initialUsername}
                 autoFetch={autoFetch}

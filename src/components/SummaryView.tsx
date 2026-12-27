@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Move } from 'chess.js'
 import type { GameSummary, PhaseGrade } from '../lib/analysis/summary'
 import type { MoveClass } from '../lib/analysis/classify'
 import type { Opening } from '../lib/analysis/openings'
@@ -33,6 +34,7 @@ interface SummaryViewProps {
   blackName: string
   whiteSummary: GameSummary
   blackSummary: GameSummary
+  moves: Move[]
   evalResults: (EvalResult | null)[]
   moveAnalyses: MoveAnalysis[] | null
   currentPly: number
@@ -47,6 +49,8 @@ interface SummaryViewProps {
   onStartPuzzles: () => void
   // The game's winner (PGN Result header) — chess.com frames the winner's avatar in green.
   winner: 'white' | 'black' | null
+  // Which game "Analyze last game" picked (GamePicker's note), if that's how it was loaded.
+  note: string | null
   opening: Opening | null
   // Phones: the gear menu in the header's right slot (the summary has the screen to itself there,
   // without the footer that otherwise holds it).
@@ -89,6 +93,7 @@ export function SummaryView({
   blackName,
   whiteSummary,
   blackSummary,
+  moves,
   evalResults,
   moveAnalyses,
   currentPly,
@@ -98,6 +103,7 @@ export function SummaryView({
   puzzleCount,
   onStartPuzzles,
   winner,
+  note,
   opening,
   phoneMenu,
 }: SummaryViewProps) {
@@ -140,9 +146,11 @@ export function SummaryView({
           <div className="mb-4">
             <CoachSpeech align="bottom">{summaryHeadline(whiteSummary, blackSummary)}</CoachSpeech>
           </div>
+          {note && <p className="mb-4 text-white/72 text-xs">{note}</p>}
 
           <div>
             <LazyEvalGraph
+              moves={moves}
               evalResults={evalResults}
               currentPly={currentPly}
               onSelectPly={onSelectPly}

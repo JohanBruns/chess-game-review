@@ -1,6 +1,29 @@
+import type { Move } from 'chess.js'
 import type { MoveClass } from './classify'
 
 // How a move is printed in the move list and the phone move strip.
+
+// The number the move carries in the game, which a [FEN] position may start anywhere.
+export function moveNumber(move: Pick<Move, 'before'>): number {
+  return Number(move.before.split(' ')[5])
+}
+
+export interface MoveRow {
+  moveNumber: number
+  whitePly: number | null // null when the game starts with a Black move
+  blackPly: number | null
+}
+
+// The move list's rows: one per move number, White's move left and Black's right.
+export function moveRows(moves: Pick<Move, 'before' | 'color'>[]): MoveRow[] {
+  const rows: MoveRow[] = []
+  moves.forEach((move, i) => {
+    if (move.color === 'w') rows.push({ moveNumber: moveNumber(move), whitePly: i + 1, blackPly: null })
+    else if (i === 0) rows.push({ moveNumber: moveNumber(move), whitePly: null, blackPly: 1 })
+    else rows[rows.length - 1].blackPly = i + 1
+  })
+  return rows
+}
 
 // Which classifications chess.com surfaces in the move list — an inline icon AND a colored SAN.
 // Verified against a live Game Review move list (Board&Game/review/Screenshot_3, game

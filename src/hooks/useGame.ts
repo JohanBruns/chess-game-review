@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { Chess, type Move } from 'chess.js'
+import type { Move } from 'chess.js'
 import { parseClocks, parseTimeControl, moveTimes as computeMoveTimes, type TimeControl } from '../lib/analysis/clocks'
+import { describeLoadError, readPgn } from '../lib/pgn'
 
 const DEFAULT_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -61,21 +62,18 @@ export function useGame() {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
   }, [])
 
-  const loadPgn = useCallback((pgn: string) => {
+  // Returns whether a game was loaded; if not, the previous one stays and `error` says why.
+  const loadPgn = useCallback((pgn: string): boolean => {
     if (!pgn.trim()) {
       setGame((prev) => ({ ...prev, error: 'No PGN entered.' }))
-      return
+      return false
     }
-    const chess = new Chess()
     try {
-      // chess.com PGNs contain [%clk ...] / [%eval ...] annotations inside
-      // brace comments which chess.js 1.x cannot parse — strip them first.
-      const cleaned = pgn.replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim()
-      chess.loadPgn(cleaned)
+      const chess = readPgn(pgn)
       const moves = chess.history({ verbose: true }) as Move[]
       if (moves.length === 0) {
         setGame((prev) => ({ ...prev, error: 'Invalid PGN: no moves found.' }))
-        return
+        return false
       }
       const fens = [moves[0].before, ...moves.map((m) => m.after)]
       const headers = chess.header()
@@ -99,8 +97,10 @@ export function useGame() {
         rafRef.current = null
       }
       setCurrentPly(0)
+      return true
     } catch (e) {
-      setGame((prev) => ({ ...prev, error: String(e) }))
+      setGame((prev) => ({ ...prev, error: describeLoadError(pgn, e) }))
+      return false
     }
   }, [])
 
